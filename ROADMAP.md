@@ -35,7 +35,7 @@ Sem lacunas planejadas no momento.
 Escopo: design e qualidade de código, princípios, padrões de projeto e testes.
 
 - ⬜ DRY, KISS, YAGNI
-- ⬜ Clean Code e code smells
+- ⬜ Code smells (funções limpas já estão em `01-funcoes-limpas`)
 - ⬜ Refactoring
 - ⬜ Cohesion, Coupling, Separation of Concerns
 - ⬜ Composition vs Inheritance
@@ -43,7 +43,6 @@ Escopo: design e qualidade de código, princípios, padrões de projeto e testes
 - ⬜ Design Patterns - Structural (Adapter, Decorator, Facade, Proxy)
 - ⬜ Design Patterns - Behavioral (Strategy, Observer, Command, Template Method, Chain of Responsibility)
 - ⬜ Padrões de backend: Repository, Service Layer, Dependency Injection, Unit of Work
-- ⬜ Arquitetura de software: Layered, Hexagonal, Clean Architecture, Onion
 - ⬜ Domain-Driven Design (Bounded Context, Aggregates, Entities, Value Objects)
 - ⬜ Modular Monolith
 - ⬜ Test doubles (mock, stub, spy, fake) em detalhe
@@ -70,13 +69,13 @@ Escopo: projeto de sistemas - fundamentos, capacity planning, latência, trade-o
 
 - ⬜ Usuários e padrões de uso (tipos, roles, demografia, picos, web vs mobile)
 - ⬜ Fundamentos de rede: TCP vs UDP, RTT
-- ⬜ Paralelização e threads (capacidade de um servidor)
+- ⬜ Threads e capacidade de um servidor (concorrência vs paralelismo já está em `04-latencia-e-performance`)
 
 ### `sistemas-distribuidos/`
 
 Escopo: consistência, replicação e coordenação entre nós. CAP e PACELC ficam em `banco-de-dados/`.
 
-- ⬜ Consistência causal
+Sem lacunas planejadas no momento.
 
 ### `transacoes-distribuidas/`
 
