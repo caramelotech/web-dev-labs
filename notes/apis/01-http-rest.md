@@ -106,7 +106,7 @@ Esse acordo se chama **negociação de conteúdo**. JSON é o padrão de fato em
 
 ### Outros métodos e suas propriedades
 
-A tabela acima cobre os cinco métodos que aparecem em quase toda API REST, mas o protocolo HTTP define mais quatro:
+A tabela acima cobre os cinco métodos que aparecem em quase toda API REST, mas a RFC 9110 define mais quatro (e um método mais recente, o `QUERY`, aparece logo adiante):
 
 | Método    | Uso                                                                                      |
 | --------- | ---------------------------------------------------------------------------------------- |
@@ -139,6 +139,39 @@ PATCH /carrinho/7
 O primeiro exemplo define um valor absoluto, chamar duas vezes deixa o usuário com `status: "ativo"` do mesmo jeito. O segundo descreve uma operação relativa, cada chamada soma mais um na quantidade, então dez chamadas iguais não têm o mesmo efeito de uma só. Ao desenhar um endpoint `PATCH`, vale decidir de propósito qual dos dois comportamentos a API está assumindo, porque quem consome a API vai presumir idempotência a menos que a documentação diga o contrário.
 
 Essas propriedades não são só categorização acadêmica: são o que permite a um cliente HTTP, um proxy ou um API gateway reenviar uma requisição automaticamente depois de uma falha de rede sem medo de duplicar um efeito. [Idempotência](/labs/web-dev/resiliencia/02-idempotencia/) aprofunda esse uso prático, com o padrão de idempotency key que sistemas de pagamento usam para tornar até um `POST` seguro de repetir.
+
+### O método QUERY
+
+Existe um buraco entre o `GET` e o `POST` que quase toda API já sentiu. Imagine uma tela de relatório com vinte filtros, listas de IDs e intervalos de data. Dá para enfiar tudo na query string, mas a URL fica gigante, difícil de ler, e esbarra no limite de tamanho que servidores e proxies impõem (muitos cortam em torno de 8 KB). Colocar o filtro no body de um `GET` não resolve, porque, como visto em [Path params, query params, headers e body](#path-params-query-params-headers-e-body), esse body não tem significado definido e pode ser descartado no caminho. Sobra o `POST /relatorios/busca`, que funciona, mas tem um custo escondido: para o protocolo, `POST` não é seguro nem idempotente. Um cliente HTTP ou um gateway não vai repetir a requisição sozinho depois de uma falha de rede, e nenhum cache guarda a resposta.
+
+O método `QUERY`, definido na RFC 10008, existe para fechar esse buraco. Ele leva o critério de busca no body, como o `POST`, mas tem as garantias do `GET`:
+
+```http
+QUERY /pedidos HTTP/1.1
+Host: api.exemplo.com
+Content-Type: application/json
+Accept: application/json
+
+{
+  "status": ["pago", "enviado"],
+  "criadoEntre": ["2026-01-01", "2026-03-31"],
+  "clienteIds": [17, 42, 108],
+  "ordenarPor": "valor"
+}
+```
+
+O `Content-Type` é obrigatório: é ele que diz ao servidor como interpretar a busca (JSON, SQL, GraphQL, um formato próprio da API). Sem ele a requisição falha com `400 Bad Request`, e com um formato que o servidor não conhece, com `415 Unsupported Media Type`. O servidor também não pode tentar adivinhar o formato olhando o conteúdo. O servidor também pode anunciar quais formatos de busca aceita pelo header `Accept-Query` na resposta.
+
+| Propriedade        | `GET` | `POST`    | `QUERY` |
+| ------------------ | ----- | --------- | ------- |
+| Critério no body   | Não   | Sim       | Sim     |
+| Seguro             | Sim   | Não       | Sim     |
+| Idempotente        | Sim   | Não       | Sim     |
+| Resposta cacheável | Sim   | Raramente | Sim     |
+
+Por ser seguro e idempotente, um `QUERY` que falhou por timeout pode ser reenviado automaticamente sem medo de efeito duplicado: buscar de novo não muda nada no servidor. E a resposta pode ir para cache, com um detalhe importante: a chave do cache precisa incluir o body. Duas requisições `QUERY /pedidos` com filtros diferentes têm a mesma URL, então um cache que olhasse só para a URL devolveria o resultado errado. A RFC permite normalizar o body antes de montar a chave (ignorar espaços ou a ordem das propriedades do JSON, por exemplo), para que buscas equivalentes caiam na mesma entrada.
+
+Na hora de adotar, vá com cautela 🚧. Como a RFC é recente, muita peça do caminho ainda não conhece o método: proxies, API gateways, CDNs, WAFs e bibliotecas HTTP podem rejeitar o `QUERY` com `405`, ou deixar a resposta sem cache. Antes de expor um endpoint `QUERY`, confira se toda a cadeia entre o cliente e o servidor dá suporte a ele. Enquanto isso não acontece, o `POST` para um recurso de busca continua sendo a alternativa segura, só que sem retry e cache automáticos. Se precisar de retry com `POST`, use uma idempotency key.
 
 ### Status codes
 
@@ -450,6 +483,7 @@ As estratégias de paginação (offset, cursor, keyset), quando usar cada uma e 
 - [Idempotente - Glossário MDN](https://developer.mozilla.org/pt-BR/docs/Glossary/Idempotent) - MDN Web Docs, pt-BR
 - [RFC 9110 - HTTP Semantics, §9 Method Definitions](https://www.rfc-editor.org/rfc/rfc9110.html#name-method-definitions) - IETF, en
 - [RFC 5789 - PATCH Method for HTTP](https://www.rfc-editor.org/rfc/rfc5789.html) - IETF, en
+- [RFC 10008 - The HTTP QUERY Method](https://www.rfc-editor.org/rfc/rfc10008) - IETF, en
 - [Mensagens HTTP](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Guides/Messages) - MDN Web Docs, pt-BR
 - [Negociação de conteúdo](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Guides/Content_negotiation) - MDN Web Docs, pt-BR
 - [Architectural Styles and the Design of Network-based Software Architectures, cap. 5](https://ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm) - Roy Fielding, en

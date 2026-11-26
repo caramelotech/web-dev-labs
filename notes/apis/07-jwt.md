@@ -130,6 +130,23 @@ JWT faz parte de um conjunto de especificações chamado **JOSE** (JSON Object S
 
 O JWT é o formato das claims; ele pode ser transportado como JWS ou como JWE. Quase todo JWT que você vai encontrar é um **JWS**, ou seja, assinado e não cifrado. Por isso a regra de nunca colocar dado sensível no payload (CPF, endereço, dados de cartão): qualquer um que pegue o token lê tudo em um site de decodificação. JWE existe para quando o conteúdo precisa ser sigiloso, mas é bem menos comum e mais complexo de operar.
 
+## Sessão no servidor ou JWT?
+
+Uma comparação que aparece muito é "cookies vs. sessões vs. JWT", como se fossem três opções do mesmo tipo. Não são. **Cookie** é um mecanismo do navegador para guardar um valor e mandá-lo de volta automaticamente ao servidor. Dentro do cookie pode ir um ID de sessão ou um JWT. A escolha de verdade é sobre **onde mora o estado do login**:
+
+- **Sessão no servidor:** o cliente recebe só um identificador aleatório (`sessionId=8f3a...`). Quem sabe que essa sessão é do usuário 42, com papel de admin, é o servidor, que guarda isso na memória, no banco ou num [Redis](/labs/web-dev/escalabilidade/11-casos-de-uso-do-redis/). Cada requisição exige uma consulta a esse armazenamento.
+- **JWT:** o próprio token carrega os dados (`sub: 42`, `roles: ["admin"]`) com uma assinatura. O servidor valida a assinatura e confia no conteúdo, sem consultar nada.
+
+| Critério                       | Sessão no servidor                         | JWT                                          |
+| ------------------------------ | ------------------------------------------ | -------------------------------------------- |
+| Onde está o estado             | No servidor (Redis, banco)                 | No próprio token                             |
+| Custo por requisição           | Uma consulta ao armazenamento de sessões   | Validar a assinatura, sem consulta           |
+| Revogar (logout, conta roubada) | Imediato: apaga a sessão                  | Difícil: o token vale até expirar            |
+| Escalar várias instâncias      | Precisa de armazenamento compartilhado     | Qualquer instância valida sozinha            |
+| Validar em outros serviços     | Todos precisam acessar o mesmo armazenamento | Basta a chave pública (JWKS)               |
+
+Para uma aplicação web tradicional, com um backend só, sessão no servidor guardada em cookie `HttpOnly` é simples e tem revogação imediata. É difícil de superar. O JWT compensa quando vários serviços independentes precisam validar a identidade sem falar com um ponto central, como numa arquitetura de microsserviços ou numa API consumida por terceiros. Muitos sistemas usam os dois: sessão no navegador e JWT de vida curta entre os serviços internos.
+
 ## Onde guardar o token no cliente
 
 No navegador, as duas opções mais usadas são `localStorage` e cookie. Nenhuma é perfeita; cada uma protege contra um tipo de ataque e fica exposta a outro.
@@ -225,6 +242,7 @@ As duas falhas têm a mesma raiz: **deixar o token escolher como será verificad
 ## Referências
 
 - [Introduction to JSON Web Tokens](https://jwt.io/introduction) - jwt.io (Auth0), en
+- [Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) - OWASP, en
 - [JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html) - OWASP, en
 - [RFC 8725 - JSON Web Token Best Current Practices](https://datatracker.ietf.org/doc/html/rfc8725) - IETF, en
 - [RFC 9700 - OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700) - IETF, en
