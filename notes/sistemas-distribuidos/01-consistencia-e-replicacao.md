@@ -54,6 +54,65 @@ A vantagem é justamente o oposto da consistência forte: o nó responde na hora
 
 Esse é o mesmo trade-off que aparece no CAP como a escolha AP (disponibilidade) e no PACELC como a escolha EL (latência): abrir mão de uma resposta sempre atualizada em troca de velocidade e resiliência.
 
+## O espectro entre forte e eventual
+
+"Forte" e "eventual" são as duas pontas, mas entre elas existe uma escada de modelos intermediários. Cada degrau abaixo promete um pouco menos e, em troca, exige menos coordenação entre os nós. Conhecer os degraus ajuda a pedir exatamente a garantia que o problema precisa, em vez de pagar pela mais cara por precaução.
+
+```mermaid
+flowchart TB
+    L[Linearizabilidade] --> S[Consistência sequencial]
+    S --> C[Consistência causal]
+    C --> RYW[Read-your-writes]
+    C --> MR[Monotonic reads]
+    RYW --> E[Consistência eventual]
+    MR --> E
+```
+
+A seta quer dizer "garante tudo o que o de baixo garante, e mais um pouco".
+
+### Linearizabilidade
+
+É o nome técnico da consistência forte descrita acima. O sistema se comporta como se existisse uma única cópia do dado, e cada operação acontece num instante entre o início e o fim da chamada. A consequência prática: assim que uma escrita termina, qualquer leitura que **começar depois**, em qualquer nó, enxerga o valor novo. É o que um lock distribuído ou a eleição de um líder precisam (veja [Consenso: Paxos e Raft](/labs/web-dev/sistemas-distribuidos/02-consenso-paxos-e-raft/)).
+
+### Consistência sequencial
+
+Todos os nós concordam sobre **uma mesma ordem** para todas as operações, e essa ordem respeita a sequência em que cada cliente fez as suas. O que se perde em relação à linearizabilidade é o relógio: a ordem combinada não precisa bater com o tempo real.
+
+Um exemplo: Ana escreve `x = 1` e, um segundo depois, Bruno lê `x` e recebe o valor antigo. Num sistema linearizável isso é proibido, porque a escrita da Ana já tinha terminado. Num sistema sequencial é permitido, desde que **todo mundo** concorde que a leitura do Bruno veio "antes" da escrita da Ana. Uma confusão comum (inclusive em material que circula por aí) é dizer que, na consistência sequencial, clientes diferentes podem ver ordens diferentes. Não podem: a ordem é uma só para todos. Ela só não é obrigada a respeitar o relógio.
+
+### Consistência causal
+
+Aqui o sistema deixa de exigir uma ordem global e passa a proteger só o que tem relação de causa e efeito. Se uma operação pode ter influenciado outra, todo mundo vê as duas na mesma ordem. Operações independentes podem aparecer em ordens diferentes para clientes diferentes.
+
+O exemplo clássico é um comentário respondendo a uma pergunta:
+
+1. Ana posta "Alguém sabe o horário da reunião?"
+2. Bruno lê a pergunta e responde "Às 15h".
+
+A resposta do Bruno foi causada pela pergunta da Ana. Num sistema causal, ninguém vê "Às 15h" sem ver a pergunta antes. Mas se, ao mesmo tempo, Carla posta uma foto do almoço sem relação nenhuma, alguns leitores podem ver a foto antes da pergunta e outros depois, e tudo bem.
+
+A vantagem: a consistência causal é dos modelos mais fortes que um sistema ainda consegue oferecer **sem parar de responder** durante uma partição de rede, desde que cada cliente continue falando com o mesmo servidor. É por isso que ela aparece em bancos que priorizam disponibilidade, como as sessões causais do MongoDB.
+
+### Read-your-writes e monotonic reads
+
+Esses dois são garantias de **sessão**: valem para o que um cliente vê das próprias operações, não para o sistema como um todo. A consistência causal já inclui os dois, mas eles aparecem muito sozinhos, como um reforço barato por cima de um sistema eventual.
+
+- **Read-your-writes:** depois de escrever, o próprio cliente sempre lê o que escreveu, mesmo que os outros ainda vejam o valor antigo. É a mesma garantia descrita em [Read-after-write](#read-after-write), mais abaixo.
+- **Monotonic reads:** depois que um cliente leu uma versão de um dado, ele nunca mais recebe uma versão mais antiga. Sem essa garantia, um usuário recarrega a página, a requisição cai numa réplica atrasada e o comentário que ele acabou de ver "some". As implementações mais comuns são prender o cliente a uma réplica ou guardar a última versão que ele viu e recusar réplicas que estejam atrás dela.
+
+### Consistência eventual
+
+É o degrau mais baixo, descrito na seção anterior: se as escritas pararem, as réplicas convergem, sem nenhuma promessa sobre quando. DNS funciona assim (uma mudança de registro leva tempo para se espalhar), e o DynamoDB e a Cassandra operam assim por padrão. Os dois deixam pedir mais quando precisa: o DynamoDB tem leitura fortemente consistente como opção, e a Cassandra permite escolher o nível de consistência a cada consulta (`ONE`, `QUORUM`, `ALL`), usando o mesmo raciocínio de [Quorum](#quorum).
+
+| Modelo                     | O que garante                                         | Exemplo de uso                         |
+| -------------------------- | ----------------------------------------------------- | -------------------------------------- |
+| Linearizabilidade          | Uma cópia só, respeitando o tempo real                | Lock distribuído, saldo, estoque       |
+| Consistência sequencial    | Uma ordem só para todos, sem olhar o relógio          | Sistemas de memória compartilhada      |
+| Consistência causal        | Causa sempre antes do efeito                          | Comentários, chat, redes sociais       |
+| Read-your-writes           | O cliente vê as próprias escritas                     | Editar o próprio perfil                |
+| Monotonic reads            | O cliente não volta no tempo                          | Timeline, listas que recarregam        |
+| Consistência eventual      | As réplicas convergem em algum momento                | Likes, contadores, DNS, cache          |
+
 ## Exemplos práticos
 
 Nem todo dado merece o mesmo nível de rigor. Faz parte do trabalho de design escolher, dado por dado, se vale a pena pagar o custo da consistência forte ou se a eventual já é suficiente.
@@ -108,6 +167,9 @@ Ajustar `W` e `R` é uma forma de escolher, na prática, entre consistência e l
 Esse mecanismo de replicação com réplicas primárias e secundárias é aprofundado, do ponto de vista de escalabilidade e performance do banco, em [Replicação e Escalabilidade do Banco de Dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/).
 
 ## Referências
+
+- [Consistency Models](https://jepsen.io/consistency) - Jepsen (Kyle Kingsbury), en
+- [Read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html) - AWS, en
 
 - [CAP twelve years later: How the "rules" have changed - Eric Brewer](https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/)
 - [Designing Data-Intensive Applications - Martin Kleppmann (capítulo 5: Replication)](https://dataintensive.net/)
