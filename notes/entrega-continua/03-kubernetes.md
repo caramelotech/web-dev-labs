@@ -30,6 +30,96 @@ flowchart TB
 
 O Deployment garante que o número certo de Pods está de pé e atualiza suas versões; o Service dá um ponto de entrada estável para chegar até eles; o Ingress expõe esse Service para fora do cluster.
 
+## Aplicações stateful: StatefulSet e volumes persistentes
+
+O Deployment parte de uma premissa: os Pods são intercambiáveis. Se `minha-app-7d9f8c-x2k9p` morre, o Kubernetes sobe `minha-app-7d9f8c-q8w4z` em qualquer nó, com outro IP, e ninguém sente falta do anterior. Para um serviço stateless isso é perfeito, porque o estado mora fora da instância (veja [Stateless, Particionamento e Sharding](/labs/web-dev/escalabilidade/02-stateless-e-particionamento/)).
+
+Agora coloque um PostgreSQL ou um cluster de Redis num Deployment e as coisas começam a dar errado:
+
+- o disco do container é efêmero: o Pod morreu, os dados foram junto;
+- o nome e o IP mudam a cada recriação, mas as réplicas de um banco precisam saber exatamente quem é o primário e quem é a réplica 2;
+- os Pods sobem todos ao mesmo tempo e em qualquer ordem, quando um banco costuma exigir que o primário esteja de pé antes das réplicas se conectarem a ele.
+
+O Kubernetes resolve esses três pontos com duas peças: volumes persistentes e o StatefulSet.
+
+### PersistentVolume e PersistentVolumeClaim
+
+Um **PersistentVolume (PV)** é um pedaço de armazenamento do cluster (um disco EBS na AWS, um Persistent Disk no GCP, um NFS) com ciclo de vida independente de qualquer Pod. Um **PersistentVolumeClaim (PVC)** é o pedido que a aplicação faz: "preciso de 10 GiB com leitura e escrita". O Kubernetes liga o pedido a um volume que atenda, e com uma `StorageClass` configurada ele cria o disco sob demanda (provisionamento dinâmico).
+
+A separação é parecida com a de um estacionamento: o PV é a vaga, o PVC é o ticket. O Pod monta o PVC, e se o Pod for recriado em outro nó o volume é desanexado de um e anexado no outro, com os dados intactos.
+
+### StatefulSet
+
+O **StatefulSet** gerencia Pods a partir do mesmo template de um Deployment, mas dá a cada um uma identidade fixa:
+
+- **Nome estável e ordinal:** os Pods se chamam `db-0`, `db-1`, `db-2`. Se `db-1` morre, o substituto volta com o mesmo nome `db-1`.
+- **Ordem:** por padrão, `db-1` só é criado quando `db-0` está rodando e pronto, e a remoção acontece na ordem inversa (`db-2` primeiro). Atualizações também seguem uma ordem previsível.
+- **DNS por Pod:** o StatefulSet exige um **Headless Service** (um Service com `clusterIP: None`), que em vez de balancear entre os Pods cria um endereço DNS para cada um, como `db-0.db.default.svc.cluster.local`. É assim que a réplica sabe onde encontrar o primário.
+- **Volume por Pod:** com `volumeClaimTemplates`, cada Pod ganha o próprio PVC (`dados-db-0`, `dados-db-1`). Quando `db-1` é recriado, ele volta a montar `dados-db-1`, não um disco qualquer.
+
+```mermaid
+flowchart TB
+    HS[Headless Service db] --> P0[Pod db-0]
+    HS --> P1[Pod db-1]
+    HS --> P2[Pod db-2]
+    P0 --> V0[(PVC dados-db-0)]
+    P1 --> V1[(PVC dados-db-1)]
+    P2 --> V2[(PVC dados-db-2)]
+```
+
+Um StatefulSet de três réplicas fica mais ou menos assim:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  clusterIP: None          # headless: um DNS por Pod, sem balanceamento
+  selector:
+    app: db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db          # o Headless Service acima
+  replicas: 3
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          volumeMounts:
+            - name: dados
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:    # um PVC por Pod
+    - metadata:
+        name: dados
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+```
+
+Um detalhe que pega muita gente: os PVCs criados pelo StatefulSet, por padrão, não são apagados quando você diminui o número de réplicas ou remove o StatefulSet. É de propósito, para ninguém perder dados por acidente, mas significa que o disco continua lá (e sendo cobrado) até alguém apagar o PVC.
+
+Outro ponto: o StatefulSet não replica dados. Ele dá identidade e disco estáveis, mas quem copia os dados do `db-0` para o `db-1`, elege um novo primário e faz failover é o próprio banco ou um operator (um controlador que conhece aquele banco, como os operators de PostgreSQL e de Redis). Esses problemas estão em [Replicação de banco de dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/) e [Eleição de líder](/labs/web-dev/sistemas-distribuidos/03-eleicao-de-lider/).
+
+### Banco no cluster ou serviço gerenciado?
+
+Dá para rodar banco no Kubernetes, e com um operator maduro isso funciona bem. Mas a operação passa a ser sua: backup, restauração, upgrade de versão, monitoramento de disco, failover testado. Um serviço gerenciado (RDS, Cloud SQL, Azure Database, ElastiCache) resolve boa parte disso por um preço maior e menos controle. Para um time pequeno, a escolha comum é deixar a aplicação stateless num Deployment e o banco num serviço gerenciado. Rodar o banco no cluster costuma valer quando já existe gente com experiência em operar aquele banco, quando há restrição de custo ou de nuvem, ou para ambientes de desenvolvimento e teste. As categorias de serviço em nuvem estão em [Categorias de serviço em nuvem](/labs/web-dev/entrega-continua/06-categorias-de-servico-em-nuvem/).
+
 ## Benefícios
 
 Automatizar a orquestração desses recursos traz um conjunto de ganhos que seriam caros de implementar manualmente:
@@ -74,3 +164,9 @@ O `kubectl` é a ferramenta de linha de comando usada para interagir com um clus
   ```bash
   kubectl describe pod minha-app-7d9f8c-x2k9p
   ```
+
+## Referências
+
+- [Volumes Persistentes](https://kubernetes.io/pt-br/docs/concepts/storage/persistent-volumes/) - documentação oficial do Kubernetes, pt-BR
+- [StatefulSets](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/) - documentação oficial do Kubernetes, en
+- [StatefulSet Basics](https://kubernetes.io/docs/tutorials/stateful-application/basic-stateful-set/) - tutorial oficial do Kubernetes, en

@@ -40,6 +40,20 @@ flowchart LR
 
 Qualquer instância consegue atender qualquer requisição porque o estado real mora fora delas.
 
+### O estado não some, muda de lugar
+
+"Stateless" descreve a aplicação, não o sistema. A sessão do usuário 42 continua existindo, só que agora mora no Redis e não na memória da Instância A. Isso deixa as instâncias descartáveis: dá para matar, recriar e multiplicar à vontade. Mas o estado não sumiu, só mudou de lugar, e levou junto a parte difícil do problema.
+
+Se o Redis com as sessões cair, nenhuma das dez instâncias consegue atender ninguém logado. Então a camada de dados precisa das garantias que a aplicação deixou de ter: réplicas, um jeito de decidir qual delas é a principal ([Eleição de líder](/labs/web-dev/sistemas-distribuidos/03-eleicao-de-lider/)) e failover automático quando ela cai ([Replicação de banco de dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/)).
+
+A troca também tem custos no dia a dia:
+
+- cada leitura de sessão que antes era um acesso à memória vira uma ida pela rede até o Redis, com alguns milissegundos a mais;
+- a disponibilidade da aplicação passa a depender da disponibilidade do Redis e do banco;
+- com réplicas na camada de dados, aparece a pergunta de consistência: uma réplica atrasada pode devolver um dado antigo logo depois de uma escrita (veja [Consistência e replicação](/labs/web-dev/sistemas-distribuidos/01-consistencia-e-replicacao/)).
+
+Ainda assim, é a troca certa na maioria dos casos. É mais fácil concentrar o estado em poucos sistemas feitos para isso (banco, Redis, storage), cuidados com atenção, do que espalhar pedaços dele por dezenas de instâncias da aplicação. No Kubernetes, essa divisão aparece como Deployment para a aplicação e StatefulSet com volumes persistentes para a camada de dados (veja [Kubernetes](/labs/web-dev/entrega-continua/03-kubernetes/)).
+
 ## Particionamento e Sharding
 
 Tirar o estado da aplicação resolve metade do problema. A outra metade é: o que fazer quando os **dados** crescem demais para caber (ou responder rápido o suficiente) numa única máquina de banco?
@@ -88,3 +102,7 @@ Escalar não é adicionar máquinas até o problema sumir, é primeiro descobrir
 - **Estado escondido em memória**: um serviço que parece stateless mas guarda algo (um cache local, um contador em variável) que só existe numa instância específica, quebrando a promessa de que qualquer réplica pode atender qualquer requisição.
 
 Identificar o gargalo certo normalmente exige observar o sistema em produção (veja [Observabilidade](/labs/web-dev/observabilidade/01-logs-metrics-e-traces/)) antes de decidir qual técnica de escala aplicar.
+
+## Referências
+
+- [The Twelve-Factor App - VI. Processos](https://12factor.net/pt_br/processes) - Adam Wiggins, pt-BR
