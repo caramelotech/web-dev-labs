@@ -1,6 +1,6 @@
 # Padrões de Apresentação: MVC, MVP e MVVM
 
-A nota de [Arquitetura em Camadas](/labs/web-dev/engenharia-de-software/02-arquitetura-em-camadas/) organizou o backend em Controller, Service e Repository. Esta trata de um outro eixo: como o código que desenha a tela conversa com a regra de negócio e com os dados. MVC, MVP e MVVM são três respostas para essa mesma pergunta, e as diferenças entre elas estão em quem conhece quem e onde mora a lógica de apresentação.
+A nota de [Arquitetura em Camadas](/labs/web-dev/engenharia-de-software/03-arquitetura-em-camadas/) organizou o backend em Controller, Service e Repository. Esta trata de um outro eixo: como o código que desenha a tela conversa com a regra de negócio e com os dados. MVC, MVP e MVVM são três respostas para essa mesma pergunta, e as diferenças entre elas estão em quem conhece quem e onde mora a lógica de apresentação.
 
 ## O problema que todos resolvem
 
@@ -32,7 +32,7 @@ flowchart LR
 
 O detalhe que confunde: **"MVC" quer dizer coisas diferentes em contextos diferentes.** No MVC clássico do Smalltalk, a View observa o Model diretamente e se redesenha quando ele muda. Já o "MVC" dos frameworks web (Ruby on Rails, Django, Spring MVC, Laravel, ASP.NET MVC) é outro desenho, às vezes chamado de Model 2: o Controller é a porta de entrada da requisição HTTP, busca o que precisa no Model e entrega para a View renderizar uma resposta. A View não observa nada, ela é gerada uma vez por requisição. Quando alguém fala "MVC", vale confirmar de qual dos dois está falando.
 
-O ponto fraco clássico do MVC é o **fat controller**: como o Controller é o único lugar "esperto", a lógica vai se acumulando nele até virar um monstro de mil linhas. A [arquitetura em camadas](/labs/web-dev/engenharia-de-software/02-arquitetura-em-camadas/) resolve isso empurrando essa lógica para uma camada de serviço.
+O ponto fraco clássico do MVC é o **fat controller**: como o Controller é o único lugar "esperto", a lógica vai se acumulando nele até virar um monstro de mil linhas. A [arquitetura em camadas](/labs/web-dev/engenharia-de-software/03-arquitetura-em-camadas/) resolve isso empurrando essa lógica para uma camada de serviço.
 
 ## MVP (Model-View-Presenter)
 
@@ -50,7 +50,7 @@ flowchart LR
     P -->|manda exibir| V
 ```
 
-O ganho está no teste. Como o Presenter só conhece a View por uma interface, no teste você passa uma implementação falsa dessa interface e verifica: "quando o usuário clica em salvar e o Model dá erro, o Presenter chamou `view.mostrarErro()`?". Nada de renderizar tela. Essa testabilidade é o mesmo princípio que aparece em [Testes em Microsserviços](/labs/web-dev/engenharia-de-software/04-testes-em-microsservicos/): depender de interface, não de implementação.
+O ganho está no teste. Como o Presenter só conhece a View por uma interface, no teste você passa uma implementação falsa dessa interface e verifica: "quando o usuário clica em salvar e o Model dá erro, o Presenter chamou `view.mostrarErro()`?". Nada de renderizar tela. Essa testabilidade é o mesmo princípio que aparece em [Testes em Microsserviços](/labs/web-dev/engenharia-de-software/06-testes-em-microsservicos/): depender de interface, não de implementação.
 
 O custo é o tédio: para cada coisa que a tela mostra, você escreve um método na interface da View e uma chamada no Presenter. Em telas simples, é burocracia.
 

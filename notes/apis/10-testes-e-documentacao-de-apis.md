@@ -2,7 +2,7 @@
 
 Uma API sem teste quebra em silêncio: alguém muda o nome de um campo, o build passa, e o app mobile descobre em produção. Uma API sem documentação tem outro problema, ela funciona, mas ninguém sabe como usar sem perguntar para quem escreveu.
 
-Esta nota fica no lado prático: as ferramentas para chamar uma API, como automatizar as verificações e o que precisa estar na documentação. A pirâmide de testes e o contract testing estão em [Testes em Microsserviços](/labs/web-dev/engenharia-de-software/04-testes-em-microsservicos/), e a especificação OpenAPI, com as abordagens code-first e contract-first, em [Segurança e Evolução de APIs](/labs/web-dev/apis/03-seguranca-e-evolucao-de-apis/).
+Esta nota fica no lado prático: as ferramentas para chamar uma API, como automatizar as verificações e o que precisa estar na documentação. A pirâmide de testes e o contract testing estão em [Testes em Microsserviços](/labs/web-dev/engenharia-de-software/06-testes-em-microsservicos/), e a especificação OpenAPI, com as abordagens code-first e contract-first, em [Segurança e Evolução de APIs](/labs/web-dev/apis/03-seguranca-e-evolucao-de-apis/).
 
 ## Ferramentas para chamar uma API na mão
 

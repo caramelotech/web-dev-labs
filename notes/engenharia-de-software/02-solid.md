@@ -54,7 +54,7 @@ class WelcomeEmailSender {
 }
 ```
 
-Nenhuma dessas classes cresce por um motivo que não seja o próprio: `AnalyticsTracker` só muda se a estratégia de rastreamento mudar, `UserRepository` só muda se a forma de persistir usuário mudar. É o mesmo raciocínio de separação de responsabilidade que aparece em [Arquitetura em Camadas](/labs/web-dev/engenharia-de-software/02-arquitetura-em-camadas/), aplicado agora dentro de uma única camada, entre classes.
+Nenhuma dessas classes cresce por um motivo que não seja o próprio: `AnalyticsTracker` só muda se a estratégia de rastreamento mudar, `UserRepository` só muda se a forma de persistir usuário mudar. É o mesmo raciocínio de separação de responsabilidade que aparece em [Arquitetura em Camadas](/labs/web-dev/engenharia-de-software/03-arquitetura-em-camadas/), aplicado agora dentro de uma única camada, entre classes.
 
 ## O - Princípio Aberto/Fechado
 

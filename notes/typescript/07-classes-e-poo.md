@@ -211,7 +211,7 @@ class Relatorio {
 }
 ```
 
-Essa ideia aparece também nos princípios SOLID, em [SOLID](/labs/web-dev/engenharia-de-software/01-solid/).
+Essa ideia aparece também nos princípios SOLID, em [SOLID](/labs/web-dev/engenharia-de-software/02-solid/).
 
 ## Referências
 
