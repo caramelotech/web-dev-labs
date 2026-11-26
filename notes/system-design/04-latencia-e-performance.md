@@ -35,6 +35,36 @@ flowchart LR
 
 Um sistema bem dimensionado normalmente define um teto aceitável de latência (via SLO, veja [Disponibilidade](/labs/web-dev/resiliencia/03-disponibilidade/)) e otimiza throughput dentro desse limite, em vez de tratar as duas métricas como se fossem independentes.
 
+## Concorrência vs paralelismo
+
+Os dois termos aparecem juntos o tempo todo e costumam ser usados como sinônimos, mas descrevem coisas diferentes. Rob Pike, um dos criadores do Go, resumiu assim: concorrência é sobre **lidar** com muitas coisas ao mesmo tempo; paralelismo é sobre **fazer** muitas coisas ao mesmo tempo.
+
+- **Concorrência** é uma forma de estruturar o programa: dividir o trabalho em tarefas independentes que podem progredir de forma intercalada. Um único núcleo de CPU já consegue rodar um programa concorrente, alternando entre as tarefas.
+- **Paralelismo** é execução: tarefas rodando literalmente no mesmo instante, em núcleos ou máquinas diferentes. Só existe com mais de um processador.
+
+A analogia da cozinha ajuda. Um cozinheiro sozinho que põe a água para ferver, corta a cebola enquanto espera e volta para a panela quando a água ferve está sendo concorrente: várias tarefas em andamento, uma de cada vez. Dois cozinheiros, um cortando e outro mexendo a panela, estão trabalhando em paralelo.
+
+```mermaid
+gantt
+    dateFormat X
+    axisFormat %s
+    section Concorrência (1 núcleo)
+    Tarefa A :a1, 0, 2
+    Tarefa B :b1, 2, 4
+    Tarefa A :a2, 4, 6
+    Tarefa B :b2, 6, 8
+    section Paralelismo (2 núcleos)
+    Tarefa A (núcleo 1) :p1, 0, 4
+    Tarefa B (núcleo 2) :p2, 0, 4
+```
+
+Para quem desenvolve backend, a distinção importa porque cada uma resolve um tipo de gargalo:
+
+- **Trabalho limitado por I/O** (esperar o banco, uma API externa, o disco) ganha muito com concorrência, mesmo num núcleo só. Enquanto uma requisição espera o banco responder, o processo atende outras. É assim que o Node.js atende milhares de conexões com uma thread principal, usando o event loop.
+- **Trabalho limitado por CPU** (redimensionar imagem, comprimir arquivo, calcular um hash de senha) não ganha nada com concorrência num núcleo só, porque não existe espera para aproveitar. Ele precisa de paralelismo: mais núcleos, worker threads ou mais instâncias.
+
+Um bom design concorrente é o que permite ganhar paralelismo depois sem reescrever nada: se as tarefas já são independentes, basta dar mais núcleos para elas rodarem ao mesmo tempo. O lado difícil é o estado compartilhado. Duas tarefas mexendo no mesmo dado precisam de alguma coordenação, o mesmo problema que aparece no banco em [Controle de Concorrência](/labs/web-dev/banco-de-dados/08-controle-de-concorrencia/).
+
 ## Performance e gargalos
 
 Quando latência ou throughput pioram, o motivo está em algum recurso específico que virou o fator limitante, o **gargalo**. Os candidatos mais comuns:
@@ -77,3 +107,7 @@ Duas estratégias comuns para não deixar o latency budget estourar:
 
 - **Paralelizar chamadas independentes**: se o serviço de pedidos precisa consultar estoque e frete, e essas duas consultas não dependem uma da outra, chamá-las em paralelo custa o tempo da mais lenta das duas, não a soma das duas.
 - **Tirar do caminho síncrono o que pode ser assíncrono**: enviar um e-mail de confirmação não precisa acontecer antes de responder ao usuário que o pedido foi criado, esse tipo de trabalho pode ir para uma fila (veja [Filas e Mensageria](/labs/web-dev/mensageria/01-filas-e-mensageria/)) e sair do orçamento de latência da requisição principal.
+
+## Referências
+
+- [Concurrency is not parallelism](https://go.dev/blog/waza-talk) - Rob Pike, blog do Go, en
