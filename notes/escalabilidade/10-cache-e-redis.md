@@ -88,7 +88,151 @@ Em vez de uma consulta cara acontecer de vez em quando, ela acontece centenas de
 - **Lock**: quando uma chave expira, só a primeira requisição que perceber o cache miss é autorizada a consultar o banco e repopular o cache; as outras esperam esse resultado (ou recebem um valor levemente desatualizado enquanto isso) em vez de irem todas ao banco ao mesmo tempo.
 - **Request coalescing**: parecido com o lock, mas em vez de bloquear as outras requisições, o sistema "junta" todas elas numa única consulta real ao banco, e distribui o mesmo resultado para todas as requisições que estavam esperando.
 - **TTL com jitter**: em vez de todas as chaves relacionadas expirarem exatamente no mesmo segundo (o que cria um pico sincronizado), soma-se um valor aleatório pequeno ao TTL de cada uma (ex: `300 segundos + um valor aleatório entre 0 e 30`), espalhando as expirações ao longo do tempo.
-- **Refresh antecipado**: em vez de esperar o cache expirar para então buscar o dado novo, um processo em segundo plano atualiza a chave um pouco antes do TTL vencer, para que ela nunca chegue a expirar de fato sob carga alta.
+- **Refresh antecipado**: em vez de esperar o cache expirar para então buscar o dado novo, um processo em segundo plano atualiza a chave um pouco antes do TTL vencer, para que ela nunca chegue a expirar de fato sob carga alta. Esse é o padrão refresh-ahead, detalhado na próxima seção.
+
+## Refresh-ahead e stale-while-revalidate
+
+O "refresh antecipado" da lista acima é tratado como um padrão próprio, o **refresh-ahead**, e resolve um incômodo que os outros não resolvem: mesmo com coalescing, quando uma chave expira, alguém tem que esperar o banco responder. Se a consulta leva 2 segundos, aquele usuário espera 2 segundos.
+
+No refresh-ahead, a chave quente é recarregada **antes** de sumir, e quem lê durante a recarga recebe o valor antigo na hora. Ninguém fica esperando o banco. O preço é servir, por alguns segundos, um dado um pouco desatualizado.
+
+Para isso funcionar, a chave tem dois prazos:
+
+- **Prazo de refresh**: depois dele, o valor ainda é servido, mas já pode ser recarregado.
+- **TTL (expiração)**: depois dele, o valor some de vez, e a próxima leitura é um miss normal.
+
+```mermaid
+flowchart LR
+    A["0 a 1 min<br/>fresco: serve direto"] --> B["1 a 5 min<br/>elegível para refresh:<br/>serve o antigo e recarrega em segundo plano"]
+    B --> C["depois de 5 min<br/>expirado: miss, espera o banco"]
+```
+
+Existem dois jeitos de disparar a recarga, e a diferença importa:
+
+- **Por leitura (lazy)**: a recarga só começa quando alguém lê a chave depois do prazo de refresh. Chave que ninguém lê não gasta nada, e acaba expirando pelo TTL. É assim que o Caffeine faz, como mostra a próxima seção.
+- **Por timer**: um job recarrega as chaves da lista antes do prazo, leia alguém ou não. Garante que a chave nunca expira, mas gasta consultas com chaves que podem nem ser pedidas.
+
+O refresh-ahead compensa para **poucas chaves, muito lidas e caras de carregar**, cujo valor tolera alguns segundos de atraso: a página inicial de uma loja, a cotação do dólar exibida no site, a configuração global que toda requisição consulta. Para dado que precisa estar sempre exato (saldo, estoque no checkout), servir valor antigo é exatamente o que você não quer.
+
+### A mesma ideia no HTTP
+
+O protocolo HTTP tem essa ideia padronizada na RFC 5861, como a diretiva `stale-while-revalidate` do header `Cache-Control`:
+
+```http
+Cache-Control: max-age=60, stale-while-revalidate=300
+```
+
+Lendo: a resposta fica fresca por 60 segundos. Depois disso, por mais 300 segundos, o cache (navegador, CDN ou proxy) pode entregar a versão antiga imediatamente enquanto busca a nova em segundo plano. A mesma RFC define o `stale-if-error`, que permite servir a versão antiga quando a origem está respondendo com erro.
+
+O `max-age` faz o papel do prazo de refresh e o `max-age` somado ao `stale-while-revalidate` faz o papel do TTL. No NGINX, as diretivas `proxy_cache_use_stale updating` e `proxy_cache_background_update` implementam o mesmo comportamento (veja [Casos de Uso do NGINX](/labs/web-dev/escalabilidade/13-casos-de-uso-do-nginx/)).
+
+## Os padrões no código
+
+Nem sempre você implementa esses padrões na mão. Em Java, por exemplo, as duas bibliotecas de cache mais comuns já trazem vários deles prontos, só que com nomes que não mencionam o padrão. E alguns detalhes mudam o comportamento de um jeito que a documentação deixa claro, mas os tutoriais nem sempre.
+
+### Spring: `@Cacheable`, `@CachePut` e `@CacheEvict`
+
+O `@Cacheable` do Spring é **cache-aside** declarativo: antes de executar o método, o Spring procura o resultado no cache usando os argumentos como chave. Se acha, devolve sem executar o método. Se não acha, executa, guarda o retorno e devolve.
+
+```java
+@Cacheable(cacheNames = "produtos", key = "#id")
+public Produto buscarProduto(long id) {
+    return repositorio.findById(id).orElseThrow(); // só roda em cache miss
+}
+```
+
+A pegadinha: **por padrão, o Spring não trava nada**. Se 100 requisições chegam juntas com a mesma chave em miss, o método roda 100 vezes, e você tem o cache stampede descrito mais acima. Para ligar o request coalescing, use `sync = true`. Com ele, só uma thread executa o método e as outras ficam bloqueadas esperando o resultado entrar no cache:
+
+```java
+@Cacheable(cacheNames = "produtos", key = "#id", sync = true)
+public Produto buscarProduto(long id) { ... }
+```
+
+O suporte ao `sync` depende do provedor de cache (todos os `CacheManager` do próprio Spring suportam). Na maioria dos casos o bloqueio acontece **dentro da instância**: com 10 instâncias da aplicação, ainda podem sair 10 consultas ao banco, uma por instância. Costuma ser aceitável. Se não for, a saída é um lock distribuído (veja [Casos de Uso do Redis](/labs/web-dev/escalabilidade/11-casos-de-uso-do-redis/)).
+
+Para a escrita, há duas anotações. O `@CachePut` sempre executa o método e grava o retorno no cache, o que aproxima o comportamento de um write-through feito pela aplicação. O `@CacheEvict` remove a entrada, que é a invalidação típica do cache-aside descrita na seção [Cache-aside em detalhe](#cache-aside-em-detalhe):
+
+```java
+@CachePut(cacheNames = "produtos", key = "#produto.id")
+public Produto atualizar(Produto produto) {
+    return repositorio.save(produto);
+}
+
+@CacheEvict(cacheNames = "produtos", key = "#id")
+public void remover(long id) {
+    repositorio.deleteById(id);
+}
+```
+
+Por padrão, o `@CacheEvict` remove a entrada depois que o método termina com sucesso. Se o método lança exceção, o cache fica como estava.
+
+### Caffeine: `LoadingCache` e `refreshAfterWrite`
+
+O Caffeine é um cache local (na memória da JVM) muito usado, inclusive como provedor por trás das anotações do Spring. Um `LoadingCache` é um cache com uma função de carga acoplada. A aplicação só pede ao cache, e ele mesmo chama a função quando a chave não está lá. Isso é **read-through**:
+
+```java
+LoadingCache<Long, Produto> produtos = Caffeine.newBuilder()
+    .maximumSize(10_000)
+    .expireAfterWrite(Duration.ofMinutes(5))
+    .build(id -> repositorio.findById(id).orElseThrow());
+
+Produto p = produtos.get(42L); // carrega do banco se não estiver no cache
+```
+
+O `get` calcula e insere o valor de forma atômica: várias threads pedindo a mesma chave ausente ao mesmo tempo resultam numa só carga, e as outras esperam. Você ganha coalescing sem configurar nada.
+
+O refresh-ahead vem do `refreshAfterWrite`, combinado com o `expireAfterWrite`:
+
+```java
+LoadingCache<String, Cotacao> cotacoes = Caffeine.newBuilder()
+    .refreshAfterWrite(Duration.ofMinutes(1)) // elegível para refresh após 1 min
+    .expireAfterWrite(Duration.ofMinutes(5))  // some de vez após 5 min
+    .build(moeda -> apiDeCotacao.buscar(moeda));
+```
+
+Aqui está o detalhe que muitos resumos erram. O `refreshAfterWrite` não recarrega a chave sozinho quando o prazo vence. Ele só a torna **elegível**, e a recarga começa na primeira leitura depois disso. Essa leitura recebe o valor antigo na hora, e a recarga roda em outra thread. Se ninguém ler a chave entre 1 e 5 minutos, ela simplesmente expira. Se a recarga falhar, o valor antigo é mantido e o erro vai para o log. É o modo "por leitura" da seção anterior.
+
+### Request coalescing em Node.js
+
+Sem uma biblioteca, o coalescing é um mapa de Promises em andamento: a primeira requisição que dá miss cria a Promise da consulta e a guarda no mapa, e as seguintes reaproveitam a mesma Promise em vez de ir ao banco.
+
+```ts
+const emAndamento = new Map<string, Promise<Produto>>();
+
+async function buscarProduto(id: number): Promise<Produto> {
+  const chave = `produto:${id}`;
+
+  const cacheado = await redis.get(chave);
+  if (cacheado) return JSON.parse(cacheado);
+
+  const pendente = emAndamento.get(chave);
+  if (pendente) return pendente; // alguém já está buscando: espera junto
+
+  const busca = (async () => {
+    try {
+      const produto = await db.produtos.buscarPorId(id);
+      await redis.set(chave, JSON.stringify(produto), "EX", 300);
+      return produto;
+    } finally {
+      emAndamento.delete(chave); // libera para a próxima expiração
+    }
+  })();
+
+  emAndamento.set(chave, busca);
+  return busca;
+}
+```
+
+Como o Node roda o JavaScript numa thread só, não há condição de corrida entre o `get` e o `set` do mapa. A limitação é a mesma do `sync = true` do Spring: o mapa vive na memória de uma instância, então o coalescing é por instância.
+
+| Padrão            | Spring                                 | Caffeine                                       |
+| ----------------- | -------------------------------------- | ---------------------------------------------- |
+| Cache-aside       | `@Cacheable`                           | `cache.get(chave, k -> ...)` num `Cache` comum |
+| Read-through      | (via provedor, ex: Caffeine)           | `LoadingCache`                                 |
+| Invalidação       | `@CacheEvict`                          | `cache.invalidate(chave)`                      |
+| Atualizar na hora | `@CachePut`                            | `cache.put(chave, valor)`                      |
+| Coalescing        | `sync = true` (desligado por padrão)   | Automático no `get`                            |
+| Refresh-ahead     | (via provedor)                         | `refreshAfterWrite`                            |
 
 ## Problemas de cache
 
@@ -134,3 +278,6 @@ Dois detalhes de implementação que valem saber: o LRU do Redis é **aproximado
 - [APIs performáticas: Rate Limiting e Caching em Redis](https://www.rocketseat.com.br/blog/artigos/post/apis-performaticas-rate-limiting-caching-redis) - Rocketseat, pt-BR
 - [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/) - Redis, en
 - [Caching challenges and strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/) - Amazon Builders' Library (Matt Brinkley, Jas Chhabra), en
+- [Declarative Annotation-based Caching](https://docs.spring.io/spring-framework/reference/integration/cache/annotations.html) - Spring Framework, en
+- [Caffeine: Population](https://github.com/ben-manes/caffeine/wiki/Population) e [Refresh](https://github.com/ben-manes/caffeine/wiki/Refresh) - Ben Manes, en
+- [RFC 5861: HTTP Cache-Control Extensions for Stale Content](https://www.rfc-editor.org/rfc/rfc5861) - M. Nottingham, en

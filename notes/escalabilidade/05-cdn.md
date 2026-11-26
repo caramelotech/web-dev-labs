@@ -74,3 +74,60 @@ sequenceDiagram
 Um TTL alto reduz a carga na origem, mas atrasa a propagação de mudanças (se você trocar a imagem, usuários podem continuar vendo a antiga até o TTL expirar). É por isso que **invalidation** (invalidação de cache) existe: um comando explícito para forçar a CDN a descartar uma cópia específica antes do TTL natural expirar, geralmente usado logo depois de publicar uma nova versão de um arquivo importante (ex: depois de um deploy que trocou o `main.js`).
 
 Uma prática comum para evitar até precisar invalidar: incluir um hash do conteúdo no nome do arquivo (`main.a1b2c3.js`). Como o nome muda sempre que o conteúdo muda, o arquivo antigo simplesmente para de ser referenciado, sem precisar limpar cache nenhum.
+
+## Cache stampede na origem
+
+A CDN absorve tráfego enquanto o conteúdo está no cache. O momento perigoso é quando um objeto muito acessado expira: a home de um portal durante uma notícia grande, o JSON de preços durante uma promoção. Aí acontece o [cache stampede](/labs/web-dev/escalabilidade/10-cache-e-redis/), só que multiplicado pela geografia. Cada edge location tem sua própria cópia, então quando o TTL vence, cada uma das dezenas (ou centenas) de edges manda requisições para a origem, e dentro de cada edge podem chegar milhares de pedidos pelo mesmo objeto antes de a primeira resposta voltar.
+
+```mermaid
+flowchart LR
+    U1[Milhares de usuários] --> E1[Edge São Paulo]
+    U2[Milhares de usuários] --> E2[Edge Lisboa]
+    U3[Milhares de usuários] --> E3[Edge Tóquio]
+    E1 -->|miss| O[(Origem)]
+    E2 -->|miss| O
+    E3 -->|miss| O
+```
+
+A origem, que no dia a dia recebe uma fração mínima do tráfego (é para isso que a CDN existe), de repente recebe um pico que nunca foi dimensionada para aguentar. As defesas vêm em camadas.
+
+### Request collapsing na edge
+
+A primeira camada fica dentro de cada edge. Quando várias requisições pelo mesmo objeto chegam juntas e ele não está no cache, a edge manda **uma** requisição para a origem e segura as outras esperando a resposta. Quando ela volta, serve todo mundo com o mesmo conteúdo. É o request coalescing da nota de cache, só que feito pela CDN.
+
+A CloudFront faz isso por padrão para requisições com a mesma chave de cache, e a Fastly chama o recurso exatamente de *request collapsing*. Um detalhe: só junta requisições com a mesma chave de cache. Se a chave inclui um cookie ou uma query string que varia por usuário, cada requisição é diferente para a CDN, e o collapsing não acontece.
+
+### Origin shield e tiered cache
+
+Request collapsing reduz para uma requisição **por edge**. Com 200 edges, ainda são 200 requisições simultâneas na origem. A segunda camada resolve isso colocando um nível intermediário de cache entre as edges e a origem:
+
+```mermaid
+flowchart LR
+    E1[Edge São Paulo] --> S[Origin shield<br/>uma região]
+    E2[Edge Lisboa] --> S
+    E3[Edge Tóquio] --> S
+    S -->|uma requisição| O[(Origem)]
+```
+
+As edges buscam no shield, e só o shield pode ir à origem. Como ele também faz collapsing, a origem recebe, no limite, uma requisição por objeto. Na AWS isso se chama **Origin Shield**; na Cloudflare, **Tiered Cache**. O custo é um salto a mais nos misses (a edge vai até o shield antes da origem) e, em alguns provedores, uma cobrança extra. Para origens frágeis ou caras, compensa.
+
+### Servir conteúdo vencido de propósito
+
+A terceira camada é não deixar o miss acontecer. Com `stale-while-revalidate`, a edge entrega a cópia vencida na hora e busca a nova em segundo plano. Com `stale-if-error`, ela continua servindo a cópia antiga se a origem responder com erro ou estiver fora do ar. Os dois detalhes estão na seção de [refresh-ahead e stale-while-revalidate](/labs/web-dev/escalabilidade/10-cache-e-redis/):
+
+```http
+Cache-Control: public, max-age=60, stale-while-revalidate=300, stale-if-error=86400
+```
+
+Para objetos diferentes que vencem juntos (todas as páginas de produto publicadas no mesmo deploy, com o mesmo TTL), vale a mesma ideia de **TTL com jitter**: variar um pouco o `max-age` de cada um para que as expirações se espalhem.
+
+### E o rate limiter?
+
+Um rate limiter na frente da origem (no gateway, no NGINX) é a última barreira: se tudo acima falhar, ele impede que a origem caia. Só que ele não resolve o stampede, só muda o sintoma. Em vez de a origem cair, os usuários recebem uma parede de `429`. Ele é uma proteção necessária, mas a solução do stampede é não deixar as requisições duplicadas chegarem lá. Como configurar limites quando todo o tráfego vem da CDN está em [Rate Limiting](/labs/web-dev/escalabilidade/12-rate-limiting/).
+
+## Referências
+
+- [Request and response behavior for custom origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html) - AWS, en
+- [Use Amazon CloudFront Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html) - AWS, en
+- [Request collapsing](https://www.fastly.com/documentation/guides/concepts/edge-state/cache/request-collapsing/) - Fastly, en
+- [Tiered Cache](https://developers.cloudflare.com/cache/how-to/tiered-cache/) - Cloudflare, en

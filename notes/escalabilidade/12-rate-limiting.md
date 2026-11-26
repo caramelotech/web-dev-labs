@@ -56,6 +56,63 @@ Rate limiting pode ser configurado em vários níveis, e sistemas maduros normal
 - **API Key**: comum em APIs públicas, onde cada chave representa um cliente ou aplicação integradora.
 - **Tenant**: em sistemas multi-inquilino (multi-tenant), o limite é aplicado por cliente empresarial, garantindo que o uso pesado de um tenant não afete os outros que compartilham a mesma infraestrutura.
 
+### Atrás de uma CDN ou proxy
+
+Quando existe uma CDN, um load balancer ou um proxy na frente da aplicação, quem abre a conexão com o seu servidor é ele, não o usuário. Para o rate limiter, todas as requisições parecem vir do mesmo punhado de IPs (os da CDN). Um limite de "100 requisições por minuto por IP" vira, na prática, um limite de 100 por minuto **para todos os usuários juntos** que passam por aquela edge.
+
+Há duas formas de lidar com isso, e normalmente se usa as duas.
+
+A primeira é recuperar o IP real do cliente. A CDN e os proxies repassam o IP original em headers como `X-Forwarded-For` ou um header próprio (a Cloudflare usa `CF-Connecting-IP`, por exemplo). O cuidado é só confiar nesses headers quando a requisição veio de um proxy seu: qualquer cliente consegue mandar um `X-Forwarded-For` inventado, e se você confiar cegamente, cada requisição de um atacante "vem" de um IP diferente e escapa do limite. No NGINX, isso se configura com `set_real_ip_from` listando os IPs da CDN (veja [Casos de Uso do NGINX](/labs/web-dev/escalabilidade/13-casos-de-uso-do-nginx/)).
+
+A segunda é ter também um limite **por rota**, independente de quem chama: "no máximo 500 requisições por segundo em `/api/busca`". Esse limite não é sobre justiça entre clientes, é sobre proteger a origem como um todo, inclusive no cenário de [cache stampede na CDN](/labs/web-dev/escalabilidade/05-cdn/). O limite por cliente impede que um usuário abuse; o limite por rota impede que a soma de todos derrube o serviço.
+
+## Respondendo ao cliente: 429 e Retry-After
+
+Bloquear não basta, o cliente precisa saber o que aconteceu e quando tentar de novo. A resposta padrão é o status **429 Too Many Requests**, com o header `Retry-After` (o significado do 429 e dos outros códigos está em [Status Codes e Tratamento de Erros](/labs/web-dev/apis/02-status-codes-e-tratamento-de-erros/)). Pela RFC 9110, o `Retry-After` aceita um número de segundos ou uma data HTTP:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 30
+Content-Type: application/problem+json
+
+{ "title": "Limite de requisições excedido", "detail": "Tente novamente em 30 segundos." }
+```
+
+Muitas APIs também informam o estado do limite em toda resposta, não só quando bloqueiam, para o cliente desacelerar antes de bater no teto. Por muito tempo isso foi feito com headers não padronizados, como `X-RateLimit-Limit`, `X-RateLimit-Remaining` e `X-RateLimit-Reset`, que você encontra em APIs como a do GitHub. A IETF tem um rascunho para padronizar o formato, com os headers `RateLimit-Policy` (qual é a regra) e `RateLimit` (quanto ainda resta e em quanto tempo renova). Como ainda não virou RFC, a sintaxe pode mudar; se for adotar, acompanhe a versão do rascunho.
+
+Do lado de quem chama, a regra é respeitar o `Retry-After`. Se ele não vier, use backoff exponencial com jitter (veja [Retry](/labs/web-dev/resiliencia/01-timeout-retry-circuit-breaker-e-bulkhead/)). Um cliente que recebe 429 e tenta de novo no mesmo milissegundo só piora a situação dele e a de todo mundo.
+
+## Rate limiting distribuído
+
+Com uma única instância do gateway, o contador vive na memória dela e tudo é simples. Com 10 instâncias atrás de um load balancer, surge a pergunta: onde fica o contador?
+
+```mermaid
+flowchart LR
+    subgraph Central[Contador central]
+        G1[Gateway 1] --> R[(Redis)]
+        G2[Gateway 2] --> R
+        G3[Gateway 3] --> R
+    end
+    subgraph Local[Bucket local]
+        L1[Gateway 1<br/>bucket próprio]
+        L2[Gateway 2<br/>bucket próprio]
+        L3[Gateway 3<br/>bucket próprio]
+    end
+```
+
+**Contador central** (normalmente no Redis): todas as instâncias consultam e incrementam o mesmo contador, então o limite é exato para o sistema inteiro. O preço é uma ida ao Redis a cada requisição, o que soma latência e transforma o Redis numa dependência de toda chamada. Por que o Redis é a peça usada e como fazer a operação atômica (`INCR` + `EXPIRE`, ou um script Lua para algoritmos de vários passos) está em [Casos de Uso do Redis](/labs/web-dev/escalabilidade/11-casos-de-uso-do-redis/).
+
+**Bucket local**: cada instância tem seu próprio contador em memória. É rápido e não depende de nada externo, mas o limite real vira "limite x número de instâncias". Com 10 instâncias e limite de 100, um cliente consegue até 1.000. Dividir o limite pelo número de instâncias ajuda, mas fica impreciso quando o load balancer não distribui de forma uniforme ou quando o autoscaling muda o número de instâncias.
+
+Na prática, a escolha depende de quanto a precisão importa. Para limite de plano pago ("seu plano dá 10 mil chamadas por dia"), contador central. Para proteção contra sobrecarga, em que passar 20% do limite não é grave, o bucket local resolve. Existem também abordagens híbridas, em que cada instância conta localmente e sincroniza com o contador central de tempos em tempos, trocando um pouco de precisão por menos idas ao Redis.
+
+Sobra uma decisão: o que fazer se o Redis cair?
+
+- **Fail open**: deixar todas as requisições passarem sem limite. O serviço continua respondendo, mas fica desprotegido justamente durante uma falha.
+- **Fail closed**: bloquear tudo. Protege a origem, mas derruba a API inteira por causa de um componente auxiliar.
+
+A maioria dos sistemas escolhe fail open com um limite local de emergência: se o Redis não responde, cada instância passa a usar seu próprio bucket, mais conservador, até o Redis voltar.
+
 ## Backpressure
 
 Rate limiting rejeita requisições que ultrapassam um limite definido de antemão. **Backpressure** é um mecanismo complementar: em vez de um limite fixo decidido com antecedência, o próprio sistema sinaliza, em tempo real, que está sobrecarregado e que quem está mandando trabalho para ele precisa desacelerar. Isso aparece, por exemplo, quando uma fila cresce além de um limite saudável e passa a rejeitar novas mensagens até os consumers darem conta do que já está acumulado (veja [Filas e Mensageria](/labs/web-dev/mensageria/01-filas-e-mensageria/)), em vez de aceitar mensagens indefinidamente até a memória do broker se esgotar.
@@ -67,3 +124,5 @@ Rate limiting rejeita requisições que ultrapassam um limite definido de antem�
 - [Rate Limiting Algorithms: Token Bucket vs Sliding Window vs Fixed Window](https://blog.arcjet.com/rate-limiting-algorithms-token-bucket-vs-sliding-window-vs-fixed-window/) - Arcjet, en
 - [How we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) - Cloudflare, en
 - [Build 5 Rate Limiters with Redis: Fixed Window, Sliding Window, Token Bucket](https://redis.io/tutorials/howtos/ratelimiting/) - Redis, en
+- [RFC 9110, seção 10.2.3: Retry-After](https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3) - IETF, en
+- [RateLimit header fields for HTTP (rascunho)](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) - IETF HTTPAPI WG, en
