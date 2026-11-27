@@ -4,7 +4,7 @@ Orientações para agentes de IA trabalhando neste repositório. Este é o únic
 
 ## Visão geral
 
-Repositório de **conteúdo puro** do Web Dev Labs (Caramelo Tech). Contém apenas notas em Markdown - não há build, dependências, testes ou linting.
+Repositório de **conteúdo puro** do Web Dev Labs (Caramelo Tech). Contém apenas notas em Markdown - não há build, dependências ou testes. O único check é o lint de Markdown (ver [Lint](#lint)).
 
 As notas são publicadas no site do Caramelo Labs em `https://caramelotech.com.br/labs/web-dev/`. Quem monta e publica o site é o repositório hub [labs](https://github.com/caramelotech/labs): a cada push em `main` que altere `notes/` ou `sidebar.json`, o workflow `.github/workflows/notify-hub.yml` dispara o rebuild do hub via `repository_dispatch`.
 
@@ -84,6 +84,15 @@ Conteúdo aqui...
 - Apenas um `# H1` por arquivo, na primeira linha
 - Imagens ficam junto das notas (ex: `notes/secao/assets/img.png`), referenciadas com caminho relativo em sintaxe Markdown: `![descrição](./assets/img.png)` - nunca use tags HTML `<img>` nem caminhos absolutos
 - Links para outras notas do site usam o caminho completo: `/labs/web-dev/<secao>/<nota>/`
+
+## Lint
+
+O Markdown de `notes/`, `README.md` e `AGENTS.md` é validado pelo [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) com as regras de `.markdownlint-cli2.jsonc` (MD013 desligada, MD024 só entre irmãos). O workflow `.github/workflows/lint-markdown.yml` roda o mesmo check em pull requests e em push na `main`. Requer Node.js; o `npx` baixa a ferramenta sem instalar dependências no repositório.
+
+- Corrigir automaticamente: `npx --yes markdownlint-cli2 --fix`
+- Só verificar (o que o CI executa): `npx --yes markdownlint-cli2`
+
+Depois de criar ou editar notas, rode o `--fix` e confira a saída. Regras sem correção automática (ex: MD024, títulos duplicados) precisam ser ajustadas à mão.
 
 ## Publicação
 

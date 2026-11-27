@@ -58,3 +58,21 @@ As notas em `notes/` são Markdown puro, sem frontmatter:
 - Links internos publicados no hub usam o caminho completo: `/labs/web-dev/<secao>/<arquivo-com-prefixo>/`
 
 Ao criar uma nova subpasta de tema, adicione a seção correspondente em `sidebar.json`.
+
+## Lint
+
+O Markdown é validado com o [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2), usando as regras de `.markdownlint-cli2.jsonc`. O mesmo lint roda no CI (`.github/workflows/lint-markdown.yml`) em todo pull request e push em `main`. É preciso ter o Node.js instalado; o `npx` baixa a ferramenta na hora, sem instalar nada no repositório.
+
+Para corrigir automaticamente o que for possível:
+
+```bash
+npx --yes markdownlint-cli2 --fix
+```
+
+Para só verificar, sem alterar arquivos (é o que o CI executa):
+
+```bash
+npx --yes markdownlint-cli2
+```
+
+Algumas regras não têm correção automática, como os títulos duplicados (MD024). Elas continuam aparecendo na saída depois do `--fix` e precisam ser ajustadas à mão.
