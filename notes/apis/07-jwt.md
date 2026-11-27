@@ -137,13 +137,13 @@ Uma comparação que aparece muito é "cookies vs. sessões vs. JWT", como se fo
 - **Sessão no servidor:** o cliente recebe só um identificador aleatório (`sessionId=8f3a...`). Quem sabe que essa sessão é do usuário 42, com papel de admin, é o servidor, que guarda isso na memória, no banco ou num [Redis](/labs/web-dev/escalabilidade/11-casos-de-uso-do-redis/). Cada requisição exige uma consulta a esse armazenamento.
 - **JWT:** o próprio token carrega os dados (`sub: 42`, `roles: ["admin"]`) com uma assinatura. O servidor valida a assinatura e confia no conteúdo, sem consultar nada.
 
-| Critério                       | Sessão no servidor                         | JWT                                          |
-| ------------------------------ | ------------------------------------------ | -------------------------------------------- |
-| Onde está o estado             | No servidor (Redis, banco)                 | No próprio token                             |
-| Custo por requisição           | Uma consulta ao armazenamento de sessões   | Validar a assinatura, sem consulta           |
-| Revogar (logout, conta roubada) | Imediato: apaga a sessão                  | Difícil: o token vale até expirar            |
-| Escalar várias instâncias      | Precisa de armazenamento compartilhado     | Qualquer instância valida sozinha            |
-| Validar em outros serviços     | Todos precisam acessar o mesmo armazenamento | Basta a chave pública (JWKS)               |
+| Critério                        | Sessão no servidor                           | JWT                                |
+| ------------------------------- | -------------------------------------------- | ---------------------------------- |
+| Onde está o estado              | No servidor (Redis, banco)                   | No próprio token                   |
+| Custo por requisição            | Uma consulta ao armazenamento de sessões     | Validar a assinatura, sem consulta |
+| Revogar (logout, conta roubada) | Imediato: apaga a sessão                     | Difícil: o token vale até expirar  |
+| Escalar várias instâncias       | Precisa de armazenamento compartilhado       | Qualquer instância valida sozinha  |
+| Validar em outros serviços      | Todos precisam acessar o mesmo armazenamento | Basta a chave pública (JWKS)       |
 
 Para uma aplicação web tradicional, com um backend só, sessão no servidor guardada em cookie `HttpOnly` é simples e tem revogação imediata. É difícil de superar. O JWT compensa quando vários serviços independentes precisam validar a identidade sem falar com um ponto central, como numa arquitetura de microsserviços ou numa API consumida por terceiros. Muitos sistemas usam os dois: sessão no navegador e JWT de vida curta entre os serviços internos.
 
