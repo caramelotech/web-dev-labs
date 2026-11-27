@@ -29,7 +29,7 @@ Esses nomes aparecem na coluna "Mecanismo interno" e são os algoritmos de repli
 
 | Banco            | PACELC | Tipo                          | Mecanismo interno         | Classificação ajustável? |
 | ---------------- | ------ | ----------------------------- | ------------------------- | ------------------------ |
-| Cassandra        | AP/EL  | Colunar                       | Quorum                    | Sim                      |
+| Cassandra        | AP/EL  | Wide-column                   | Quorum                    | Sim                      |
 | MongoDB          | CP/EC  | Documento (ACID)              | Raft                      | Sim                      |
 | DynamoDB (AWS)   | AP/EL  | Chave-valor                   | Quorum                    | Sim                      |
 | CockroachDB      | CP/EC  | Relacional distribuído (ACID) | Raft                      | Sim                      |
@@ -41,7 +41,7 @@ Esses nomes aparecem na coluna "Mecanismo interno" e são os algoritmos de repli
 
 ### Cassandra (AP/EL)
 
-Banco colunar feito para escrita massiva e alta disponibilidade, mesmo em escala global.
+Banco wide-column feito para escrita massiva e alta disponibilidade, mesmo em escala global.
 
 - **Casos de uso:** redes sociais, séries temporais, catálogos (Netflix), IoT, assistência médica, plataformas que exigem escrita massiva de dados, catálogos de produtos globalmente distribuídos, aplicações com requisito de alta disponibilidade 24/7.
 - **Mecanismo interno:** Quorum. Usa a fórmula `N / 2 + 1` para decidir quantas réplicas precisam confirmar uma operação.
