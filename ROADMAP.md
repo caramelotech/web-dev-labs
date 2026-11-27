@@ -115,7 +115,7 @@ Escopo: empacotar, entregar e hospedar - virtualização e containers, Docker, K
 
 ### `estudos-de-caso/`
 
-Escopo: system design na prática, problemas resolvidos ponta a ponta.
+Escopo: system design na prática, problemas resolvidos ponta a ponta e casos reais de produção.
 
 - ⬜ Rate Limiter
 - ⬜ Notification System

@@ -21,7 +21,7 @@ Base de conhecimento sobre **desenvolvimento web** do Caramelo Tech - do HTML ao
 - **Resiliência** - continuar de pé quando algo falha: timeout, retry, circuit breaker, disponibilidade
 - **Observabilidade** - enxergar o que acontece em produção: logs, métricas, traces e ferramentas
 - **Entrega Contínua** - do commit ao ar: containers, Kubernetes, CI/CD, infraestrutura como código e categorias de serviço em nuvem
-- **System Design na Prática** - problemas de entrevista resolvidos ponta a ponta
+- **System Design na Prática** - problemas de entrevista resolvidos ponta a ponta e casos reais de produção contados pelas próprias empresas
 - **Ferramentas** - o ferramental de trabalho: Git, GitHub, Conventional Commits, Pull Requests, fluxos, tags e releases, GitHub Actions e GPG
 
 Navegue pelas seções na barra lateral. Se está começando, comece por Fundamentos Web.

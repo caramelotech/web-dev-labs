@@ -30,7 +30,7 @@ notes/           # Notas em Markdown puro - cada arquivo vira uma página no sit
   resiliencia/                # Padrões para o sistema aguentar falha (timeout, retry, circuit breaker, disponibilidade)
   observabilidade/            # Enxergar o sistema em produção: logs, métricas, traces e ferramentas
   entrega-continua/           # Empacotar, entregar e hospedar: containers, orquestração, CI/CD, infraestrutura como código e categorias de serviço em nuvem
-  estudos-de-caso/            # System design na prática: problemas resolvidos ponta a ponta
+  estudos-de-caso/            # System design na prática: problemas resolvidos ponta a ponta e casos reais de produção (falha evitada, trade-offs, quando não usar)
   ferramentas/                # Ferramental de trabalho: Git, GitHub, Conventional Commits, PRs, fluxos, tags e releases, GitHub Actions, GPG
 sidebar.json     # Seções da barra lateral no site (labels e ordem)
 examples/        # Exercícios e projetos práticos (não publicados no site)
