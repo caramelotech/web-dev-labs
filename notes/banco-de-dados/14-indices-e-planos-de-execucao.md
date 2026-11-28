@@ -102,7 +102,7 @@ O ponto forte é combinar filtros: `WHERE status = 'ativo' AND regiao = 'sul'` v
 
 O ponto fraco é a escrita. Um único `UPDATE` pode travar muitas linhas do índice de uma vez (a documentação da Oracle avisa que ele não serve para OLTP com muitas transações concorrentes). Em coluna de alta cardinalidade o índice também perde a vantagem, porque vira milhares de sequências quase vazias.
 
-Um detalhe que costuma confundir: **PostgreSQL e MySQL/InnoDB não têm índice bitmap persistente**. Ele existe no Oracle e em bancos analíticos. O "Bitmap Heap Scan" que aparece no plano de execução do PostgreSQL (visto em [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/18-diagnostico-de-queries-lentas/)) é outra coisa: um bitmap temporário, montado em memória durante a query, para visitar as páginas da tabela em ordem.
+Um detalhe que costuma confundir: **PostgreSQL e MySQL/InnoDB não têm índice bitmap persistente**. Ele existe no Oracle e em bancos analíticos. O "Bitmap Heap Scan" que aparece no plano de execução do PostgreSQL (visto em [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/19-diagnostico-de-queries-lentas/)) é outra coisa: um bitmap temporário, montado em memória durante a query, para visitar as páginas da tabela em ordem.
 
 ### Índice espacial
 
@@ -181,7 +181,7 @@ O que procurar no resultado:
 - **Index Only Scan**: respondeu só com o índice, sem tocar na tabela. O mais rápido.
 - **linhas estimadas vs linhas reais**: se o planner achava que viriam 10 linhas e vieram 400 mil, as estatísticas estão desatualizadas e o plano provavelmente é ruim.
 
-A nota de [Busca Full-Text](/labs/web-dev/banco-de-dados/16-busca-full-text-search/) tem um exemplo lado a lado de `EXPLAIN ANALYZE` antes e depois de criar o índice, vale ver o efeito na prática. Para ir além do plano (buffers, esperas de lock, ordenação em disco e monitoramento em produção), veja [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/18-diagnostico-de-queries-lentas/).
+A nota de [Busca Full-Text](/labs/web-dev/banco-de-dados/16-busca-full-text-search/) tem um exemplo lado a lado de `EXPLAIN ANALYZE` antes e depois de criar o índice, vale ver o efeito na prática. Para ir além do plano (buffers, esperas de lock, ordenação em disco e monitoramento em produção), veja [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/19-diagnostico-de-queries-lentas/).
 
 ## Referências
 

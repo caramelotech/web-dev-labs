@@ -90,7 +90,7 @@ Sem o `SKIP LOCKED`, duas transações que leem o mesmo "primeiro assento livre"
 
 - [Controle de Concorrência e Race Conditions](/labs/web-dev/banco-de-dados/08-controle-de-concorrencia/): lock pessimista, deadlock e ordem de locks
 - [ACID](/labs/web-dev/banco-de-dados/04-acid/): por que a atomicidade entre reserva e ledger importava
-- [Connection Pooling](/labs/web-dev/banco-de-dados/19-connection-pooling/): o gargalo de conexões seguradas
+- [Connection Pooling](/labs/web-dev/banco-de-dados/20-connection-pooling/): o gargalo de conexões seguradas
 - [Escrita Dupla](/labs/web-dev/transacoes-distribuidas/04-escrita-dupla/): o risco de manter dois sistemas em sincronia, que a Shopify usou só durante a migração
 
 ## Uber Eats: sharding e localidade de consulta na busca

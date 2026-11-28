@@ -149,7 +149,7 @@ O `Map` resolve dentro de um processo. Com várias instâncias, o lease fica no 
 - [Modos de Falha Comuns](/labs/web-dev/resiliencia/04-modos-de-falha/): cascading failure, retry storm e load shedding
 - [Cache e Redis](/labs/web-dev/escalabilidade/10-cache-e-redis/): cache stampede e refresh-ahead
 - [Replicação de Banco de Dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/): primário e réplicas
-- [Connection Pooling](/labs/web-dev/banco-de-dados/19-connection-pooling/) e [Rate Limiting](/labs/web-dev/escalabilidade/12-rate-limiting/)
+- [Connection Pooling](/labs/web-dev/banco-de-dados/20-connection-pooling/) e [Rate Limiting](/labs/web-dev/escalabilidade/12-rate-limiting/)
 
 ## Netflix: durable execution nas operações de nuvem
 

@@ -21,11 +21,11 @@ flowchart TB
 
 A regra de uso é simples: só suba um degrau quando o anterior não der mais conta, e só depois de **medir** qual é o gargalo de verdade. CPU alta por causa de uma query sem índice não se resolve com réplica, e escrita saturada não se resolve com cache.
 
-A nota [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/17-tecnicas-de-melhoria-de-performance/) tem uma lista parecida, mas olha para **performance de consulta** (o que deixa uma leitura mais rápida). Aqui o foco é **capacidade**: o que fazer quando o banco inteiro está chegando no limite, e quanto cada passo custa para quem mantém a aplicação.
+A nota [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/18-tecnicas-de-melhoria-de-performance/) tem uma lista parecida, mas olha para **performance de consulta** (o que deixa uma leitura mais rápida). Aqui o foco é **capacidade**: o que fazer quando o banco inteiro está chegando no limite, e quanto cada passo custa para quem mantém a aplicação.
 
 ## Degraus que quase não tocam a aplicação
 
-**1. Corrigir a query e o índice.** Antes de pensar em máquina, rode `EXPLAIN ANALYZE` nas consultas mais pesadas e procure sequential scan em tabela grande, estimativa de linhas muito errada ou ordenação indo para disco. Um índice faltando derruba um banco sozinho, e criar o índice certo não muda uma linha de código. O passo a passo está em [Índices e Planos de Execução](/labs/web-dev/banco-de-dados/14-indices-e-planos-de-execucao/) e [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/18-diagnostico-de-queries-lentas/).
+**1. Corrigir a query e o índice.** Antes de pensar em máquina, rode `EXPLAIN ANALYZE` nas consultas mais pesadas e procure sequential scan em tabela grande, estimativa de linhas muito errada ou ordenação indo para disco. Um índice faltando derruba um banco sozinho, e criar o índice certo não muda uma linha de código. O passo a passo está em [Índices e Planos de Execução](/labs/web-dev/banco-de-dados/14-indices-e-planos-de-execucao/) e [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/19-diagnostico-de-queries-lentas/).
 
 **2. Escalar verticalmente.** Mais CPU, mais RAM, disco mais rápido. Para a aplicação é invisível: a string de conexão continua a mesma. O problema é que tem teto (a maior instância do provedor) e o preço cresce mais rápido que a capacidade, como explicado em [Escalabilidade](/labs/web-dev/escalabilidade/01-escalabilidade/). O Figma, por exemplo, rodava em 2020 um único Postgres na maior instância física da AWS, e foi justamente chegar perto desse teto que forçou os passos seguintes.
 
@@ -35,7 +35,7 @@ A nota [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/b
 
 **4. Read replicas.** Cópias do banco que atendem só leitura. A aplicação passa a ter duas conexões (uma para o primary, outra para as réplicas) e precisa decidir para onde mandar cada consulta. O ajuste mais chato é o **replication lag**: depois que o usuário salva algo, a leitura logo em seguida precisa ir para o primary, senão ele vê o dado antigo. Detalhes em [Replicação e Escalabilidade do Banco de Dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/).
 
-**5. Particionar linhas quentes e frias.** Numa tabela de reservas, as do mês atual são lidas e alteradas o tempo todo, as de três anos atrás quase nunca. Particionar a tabela por mês, dentro da mesma instância, faz as consultas com filtro de data tocarem só a partição certa e transforma "apagar dados antigos" em remover uma partição. Para a aplicação, a tabela continua tendo o mesmo nome; o cuidado é garantir que as queries filtrem pela coluna de particionamento. O exemplo em SQL está em [Técnicas para Melhorar a Performance](/labs/web-dev/banco-de-dados/17-tecnicas-de-melhoria-de-performance/).
+**5. Particionar linhas quentes e frias.** Numa tabela de reservas, as do mês atual são lidas e alteradas o tempo todo, as de três anos atrás quase nunca. Particionar a tabela por mês, dentro da mesma instância, faz as consultas com filtro de data tocarem só a partição certa e transforma "apagar dados antigos" em remover uma partição. Para a aplicação, a tabela continua tendo o mesmo nome; o cuidado é garantir que as queries filtrem pela coluna de particionamento. O exemplo em SQL está em [Técnicas para Melhorar a Performance](/labs/web-dev/banco-de-dados/18-tecnicas-de-melhoria-de-performance/).
 
 ## Separar colunas voláteis das estáveis
 

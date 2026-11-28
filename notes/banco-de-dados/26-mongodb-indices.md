@@ -79,7 +79,7 @@ db.produtos.createIndex({ tags: 1 });
 db.produtos.find({ tags: "promo" }); // IXSCAN: acha direto pela entrada "promo"
 ```
 
-Esse é o índice que torna barato o modelo de "array de referências" de [MongoDB: modelagem de dados](/labs/web-dev/banco-de-dados/24-mongodb-modelagem-de-dados/). Duas observações: um documento com array de 1.000 elementos gera 1.000 entradas no índice (arrays grandes inflam o índice e encarecem a escrita), e num índice composto **no máximo um** dos campos pode ser array em cada documento, porque indexar dois arrays exigiria o produto cartesiano dos elementos.
+Esse é o índice que torna barato o modelo de "array de referências" de [MongoDB: modelagem de dados](/labs/web-dev/banco-de-dados/25-mongodb-modelagem-de-dados/). Duas observações: um documento com array de 1.000 elementos gera 1.000 entradas no índice (arrays grandes inflam o índice e encarecem a escrita), e num índice composto **no máximo um** dos campos pode ser array em cada documento, porque indexar dois arrays exigiria o produto cartesiano dos elementos.
 
 ### Text
 
@@ -103,7 +103,7 @@ As limitações pesam: uma coleção pode ter **um único** text index (que pode
 
 ### Hashed
 
-O hashed index guarda o **hash** do valor do campo em vez do valor. Hashes de valores parecidos ficam espalhados, então ele distribui uniformemente, e é por isso que é usado como base do sharding por hash (veja [MongoDB: replicação, sharding e transações](/labs/web-dev/banco-de-dados/27-mongodb-replicacao-sharding-e-transacoes/)).
+O hashed index guarda o **hash** do valor do campo em vez do valor. Hashes de valores parecidos ficam espalhados, então ele distribui uniformemente, e é por isso que é usado como base do sharding por hash (veja [MongoDB: replicação, sharding e transações](/labs/web-dev/banco-de-dados/28-mongodb-replicacao-sharding-e-transacoes/)).
 
 ```js
 db.usuarios.createIndex({ userId: "hashed" });
@@ -243,7 +243,7 @@ db.produtos.createIndex({ categoria: 1, preco: 1 })
 }
 ```
 
-O mesmo raciocínio de investigação vale aqui: a nota de [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/18-diagnostico-de-queries-lentas/) traz o processo geral. No MongoDB, o **database profiler** (`db.setProfilingLevel(1, { slowms: 100 })`) e os logs de slow query mostram quais consultas merecem um `explain`; no Atlas e no Compass, o Performance Advisor sugere índices a partir delas.
+O mesmo raciocínio de investigação vale aqui: a nota de [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/19-diagnostico-de-queries-lentas/) traz o processo geral. No MongoDB, o **database profiler** (`db.setProfilingLevel(1, { slowms: 100 })`) e os logs de slow query mostram quais consultas merecem um `explain`; no Atlas e no Compass, o Performance Advisor sugere índices a partir delas.
 
 ## Custo e boas práticas
 

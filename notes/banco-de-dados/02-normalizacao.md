@@ -216,7 +216,7 @@ O que ajuda a manter o modelo normalizado rápido:
 - **Índices compostos** pensados nos padrões de consulta reais. A ordem das colunas importa, como explica a nota de [Índices e Planos de Execução](/labs/web-dev/banco-de-dados/14-indices-e-planos-de-execucao/). A chave primária composta de `matriculas` já atende bem buscas por `aluno_id`, porque ele é a primeira coluna.
 - **Evitar `SELECT *`.** Você lê colunas que não usa e perde a chance de o banco responder só pelo índice (Index Only Scan).
 - **Escrever filtros que o índice consiga usar.** Existe um conselho popular, "filtre cedo", que engana: no PostgreSQL, o planner é livre para juntar as tabelas de um `INNER JOIN` em qualquer ordem, então a posição do filtro no texto não muda o plano. O que muda é o filtro permitir o uso do índice, sem função em cima da coluna, por exemplo.
-- **Conferir o plano com `EXPLAIN` e manter as estatísticas atualizadas**, como detalha [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/18-diagnostico-de-queries-lentas/).
+- **Conferir o plano com `EXPLAIN` e manter as estatísticas atualizadas**, como detalha [Diagnóstico de Queries Lentas](/labs/web-dev/banco-de-dados/19-diagnostico-de-queries-lentas/).
 
 Quando isso não basta e o gargalo é leitura pesada, existem outras alavancas antes de mexer no modelo: cache, réplicas de leitura ([Replicação de Banco de Dados](/labs/web-dev/escalabilidade/03-replicacao-de-banco-de-dados/)) e materialized views ([Views e Triggers](/labs/web-dev/banco-de-dados/03-views-e-triggers/)).
 
@@ -231,7 +231,7 @@ Normalize quando:
 - Vários módulos ou equipes usam os mesmos dados e precisam de um modelo claro
 - Você precisa de relatórios que batam, sem duas versões do mesmo número
 
-Considere desnormalizar, de forma seletiva, quando uma leitura específica ficou lenta **e você mediu isso**, e o ganho de duplicar o dado justifica o trabalho de mantê-lo sincronizado. Relatórios e analytics são o caso clássico. A seção de Denormalization em [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/17-tecnicas-de-melhoria-de-performance/) tem um exemplo e os critérios completos. Bancos de documento, como o MongoDB, já guardam dados relacionados juntos por padrão (ver [NoSQL](/labs/web-dev/banco-de-dados/11-nosql/)).
+Considere desnormalizar, de forma seletiva, quando uma leitura específica ficou lenta **e você mediu isso**, e o ganho de duplicar o dado justifica o trabalho de mantê-lo sincronizado. Relatórios e analytics são o caso clássico. A seção de Denormalization em [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/18-tecnicas-de-melhoria-de-performance/) tem um exemplo e os critérios completos. Bancos de documento, como o MongoDB, já guardam dados relacionados juntos por padrão (ver [NoSQL](/labs/web-dev/banco-de-dados/11-nosql/)).
 
 A meta não é a "normalização máxima". É o equilíbrio entre consistência, facilidade de manutenção, desempenho de consulta e escalabilidade. Uma boa ordem de trabalho é normalizar até a 3FN por padrão e desnormalizar só quando uma medição apontar o motivo.
 

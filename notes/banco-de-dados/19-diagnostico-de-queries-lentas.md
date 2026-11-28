@@ -285,7 +285,7 @@ Corrigir sem medir de novo é só palpite. Depois de criar um índice, atualizar
 - Ao analisar `INSERT`, `UPDATE` ou `DELETE`, use `BEGIN` ... `ROLLBACK`
 - Observe também o custo do outro lado: um índice novo deixa as escritas da tabela mais lentas (ver [Índices e Planos de Execução](/labs/web-dev/banco-de-dados/14-indices-e-planos-de-execucao/))
 
-Se a query já está bem escrita, o plano é bom e mesmo assim o banco não dá conta, o problema deixou de ser a query. É a hora de olhar as técnicas de outra camada, como cache, replicação e particionamento, na ordem descrita em [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/17-tecnicas-de-melhoria-de-performance/).
+Se a query já está bem escrita, o plano é bom e mesmo assim o banco não dá conta, o problema deixou de ser a query. É a hora de olhar as técnicas de outra camada, como cache, replicação e particionamento, na ordem descrita em [Técnicas para Melhorar a Performance do Banco de Dados](/labs/web-dev/banco-de-dados/18-tecnicas-de-melhoria-de-performance/).
 
 ## Referências
 
