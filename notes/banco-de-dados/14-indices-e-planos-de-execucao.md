@@ -30,7 +30,7 @@ O tipo de índice padrão em praticamente todo banco relacional é o **B-tree** 
 Como as folhas estão em ordem, o B-tree serve para mais coisa do que igualdade (`=`):
 
 - comparação e faixa: `>`, `<`, `>=`, `<=`, `BETWEEN`
-- prefixo de texto: `nome LIKE 'anel%'` (mas não `LIKE '%anel'`, ver [Busca Full-Text](/labs/web-dev/banco-de-dados/16-busca-full-text-search/))
+- prefixo de texto: `nome LIKE 'anel%'` (mas não `LIKE '%anel'`, que precisa de um [Índice de Trigramas](/labs/web-dev/banco-de-dados/17-indices-de-trigramas/))
 - `ORDER BY` na mesma coluna, sem precisar de um passo extra de ordenação
 
 Colunas com `PRIMARY KEY` e `UNIQUE` já ganham um índice B-tree automático. A forma como esse índice se relaciona com o armazenamento físico da linha muda de um banco para outro (heap no PostgreSQL, índice clusterizado no MySQL/InnoDB), e isso está detalhado em [PostgreSQL vs MySQL](/labs/web-dev/banco-de-dados/12-postgres-vs-mysql/).
@@ -133,6 +133,7 @@ O índice certo depende do que a query faz, não só de qual coluna aparece no `
 | Usa só colunas que já estão no índice                   | Coberto         | Vira index-only scan                         |
 | Só interessa a um subconjunto das linhas                | Parcial         | Menor e mais barato de manter                |
 | Busca palavras dentro de texto                          | Full-text (GIN) | Ver a nota de busca full-text                |
+| Busca um pedaço de string em qualquer posição           | Trigrama (GIN)  | Ver a nota de índices de trigramas           |
 | Busca por localização ou proximidade                    | Espacial (GiST) | Precisa de PostGIS ou equivalente            |
 | Faz análise sobre coluna de poucos valores              | Bitmap          | Só onde existe, e para dados pouco alterados |
 
@@ -160,7 +161,7 @@ Criar o índice não obriga o banco a usá-lo. Quem decide, query a query, é o 
 Alguns padrões no código **impedem** o uso do índice mesmo quando ele existe e seria útil:
 
 - função ou cálculo na coluna: `WHERE lower(email) = ?` não usa o índice de `email` (a saída seria um índice sobre `lower(email)`)
-- curinga à esquerda: `WHERE nome LIKE '%anel'`
+- curinga à esquerda: `WHERE nome LIKE '%anel'` (a saída seria um [índice de trigramas](/labs/web-dev/banco-de-dados/17-indices-de-trigramas/))
 - comparar tipos diferentes, forçando conversão implícita na coluna
 
 ## Lendo o plano de execução

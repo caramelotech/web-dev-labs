@@ -81,7 +81,7 @@ Fuzzy é a busca que perdoa erro de digitação. Quem procura "aneu" ainda acha 
 As duas abordagens mais comuns:
 
 - **Distância de edição (Levenshtein)**: conta quantas inserções, remoções ou trocas de letra separam duas palavras. "anel" e "aneu" têm distância 1. Você define um limite (aceitar distância até 2, por exemplo).
-- **Trigramas / n-gramas**: quebra cada palavra em trechos de 3 letras (`anel` vira `ane`, `nel`) e mede quantos trechos as duas palavras têm em comum. É como o Postgres faz com a extensão `pg_trgm`.
+- **Trigramas / n-gramas**: quebra cada palavra em trechos de 3 letras (`anel` vira `ane`, `nel`, mais os trechos de começo e fim) e mede quantos trechos as duas palavras têm em comum. É como o Postgres faz com a extensão `pg_trgm`, detalhada em [Índices de Trigramas](/labs/web-dev/banco-de-dados/17-indices-de-trigramas/).
 
 Fuzzy resolve entrada suja de gente, mas tem um limite: distância de edição alta demais começa a casar palavras que não têm nada a ver, então costuma ser combinada com full-text, não usada sozinha.
 

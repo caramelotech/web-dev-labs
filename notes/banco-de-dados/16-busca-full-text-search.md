@@ -270,7 +270,7 @@ Full-Text Search não aposenta o `LIKE`, os dois resolvem coisas diferentes.
 
 O Full-Text Search do banco tem fronteiras claras:
 
-- **Não corrige erro de digitação.** Quem busca "anle" não acha "anel". Isso é busca _fuzzy_, resolvida por outro recurso: no PostgreSQL, a extensão `pg_trgm`, que compara trechos de 3 letras (trigramas) e mede semelhança. Dá para combinar `pg_trgm` com Full-Text Search na mesma tabela.
+- **Não corrige erro de digitação.** Quem busca "anle" não acha "anel". Isso é busca _fuzzy_, resolvida por outro recurso: no PostgreSQL, a extensão `pg_trgm`, que compara trechos de 3 letras (trigramas) e mede semelhança. Dá para combinar `pg_trgm` com Full-Text Search na mesma tabela, como mostra [Índices de Trigramas](/labs/web-dev/banco-de-dados/17-indices-de-trigramas/).
 - **Não faz busca semântica.** "Calçado para corrida" não encontra um produto descrito como "tênis de performance" se as palavras não batem. Busca por significado depende de _embeddings_ (vetores), que é outro assunto, geralmente com a extensão `pgvector` ou um banco vetorial.
 - **Não substitui um motor de busca em escala.** Quando o volume de documentos, a carga de escrita ou os requisitos de busca (facetas, agregações, autocomplete sofisticado, realce de trechos em várias línguas) crescem muito, ferramentas como Elasticsearch e OpenSearch fazem isso melhor, ao custo de manter mais um sistema e sincronizar os dados.
 
