@@ -6,7 +6,7 @@ Base de conhecimento sobre **desenvolvimento web** do Caramelo Tech - do HTML ao
 
 - **Fundamentos Web** - o alicerce do front-end: HTML e CSS
 - **Atomic Design** - arquitetura de componentes de interface: da metodologia à estrutura de pastas
-- **Front-end Avançado** - além do alicerce: JavaScript, React e os padrões mais recentes de data fetching e renderização
+- **Front-end Avançado** - além do alicerce: JavaScript, React e os padrões mais recentes de data fetching e renderização, e as métricas de performance de páginas web
 - **TypeScript** - JavaScript com tipos, do básico ao avançado: sistema de tipos, narrowing, generics, tipos avançados, módulos, tsconfig e padrões para projetos reais
 - **Algoritmos e Estruturas de Dados** - a base para resolver problemas: raciocínio, estruturas de dados, complexidade (Big O) e padrões de resolução
 - **Engenharia de Software** - escrever código que dá para manter: princípios, padrões e testes

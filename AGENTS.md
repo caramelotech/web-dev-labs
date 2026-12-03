@@ -15,7 +15,7 @@ notes/           # Notas em Markdown puro - cada arquivo vira uma página no sit
   index.md                    # Página de entrada do lab no site
   fundamentos/                # Fundamentos de front-end: HTML e CSS
   atomic-design/              # Arquitetura de componentes de interface: átomos, moléculas, organismos, templates e páginas
-  frontend-avancado/          # Além do alicerce: JavaScript, React e padrões recentes de data fetching e renderização
+  frontend-avancado/          # Além do alicerce: JavaScript, React e padrões recentes de data fetching e renderização, e métricas de performance web (Core Web Vitals)
   typescript/                 # TypeScript do básico ao avançado: sistema de tipos, narrowing, generics, tipos avançados, módulos, tsconfig e padrões para projetos reais
   algoritmos-e-estruturas-de-dados/  # Base para resolver problemas: raciocínio, estruturas de dados, complexidade (Big O), paradigmas de algoritmos e padrões de resolução
   engenharia-de-software/     # Design e qualidade de código: princípios, padrões e testes
