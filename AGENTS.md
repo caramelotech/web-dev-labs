@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Orientações para agentes de IA trabalhando neste repositório. Este é o único arquivo de orientação do projeto - não existe `CLAUDE.md` separado.
+Orientações para agentes de IA trabalhando neste repositório. O `CLAUDE.md` só importa este arquivo, então edite aqui.
 
 ## Visão geral
 
@@ -32,14 +32,15 @@ notes/           # Notas em Markdown puro - cada arquivo vira uma página no sit
   entrega-continua/           # Empacotar, entregar e hospedar: containers, orquestração, CI/CD, infraestrutura como código e categorias de serviço em nuvem
   estudos-de-caso/            # System design na prática: problemas resolvidos ponta a ponta e casos reais de produção (falha evitada, trade-offs, quando não usar)
   ferramentas/                # Ferramental de trabalho: Git, GitHub, Conventional Commits, PRs, fluxos, tags e releases, GitHub Actions, GPG
+  pratica/                    # Exercícios e projetos para aplicar o conteúdo
 sidebar.json     # Seções da barra lateral no site (labels e ordem)
-examples/        # Exercícios e projetos práticos (não publicados no site)
+examples/        # Exemplos de código (não publicados no site)
 ROADMAP.md       # Backlog do que ainda falta cobrir (não publicado no site)
 ```
 
 O comentário ao lado de cada pasta é o **escopo** dela, não um índice das notas. Adicionar uma nota dentro de um escopo já descrito não exige atualizar esta lista - só mexa aqui quando criar uma seção nova ou quando o escopo de uma pasta mudar de fato.
 
-A ordem das seções segue uma progressão de estudo pensada para entrevistas de backend: da base de front-end (Fundamentos, Atomic Design, Front-end Avançado, TypeScript) e escrita de código (Algoritmos e Estruturas de Dados, Engenharia de Software, APIs, Databases) até sistemas distribuídos em escala (System Design, Escalabilidade, Sistemas Distribuídos, Transações Distribuídas, Mensageria, Microsserviços, Resiliência, Observabilidade, Entrega Contínua e System Design na Prática).
+A ordem das seções segue uma progressão de estudo pensada para entrevistas de backend: da base de front-end e escrita de código até sistemas distribuídos em escala. A ordem em vigor está em `sidebar.json`.
 
 ## Padrão de nomenclatura de pastas e arquivos
 
@@ -57,10 +58,10 @@ A ordem das seções segue uma progressão de estudo pensada para entrevistas de
 3. **Primeira linha = título:** comece o arquivo com `# Título da Nota` - o site usa esse H1 como título da página
 4. **Sem frontmatter:** escreva direto o Markdown (frontmatter ainda é aceito para campos extras como `description` e `tags`, mas o padrão é não usar)
 
-Exemplo de nota nova (`notes/fundamentos/03-javascript.md`):
+Exemplo de nota nova (`notes/<secao>/NN-nome-do-topico.md`):
 
 ```markdown
-# JavaScript
+# Título da Nota
 
 ## Introdução
 
@@ -76,6 +77,8 @@ Conteúdo aqui...
    { "label": "Título da Seção", "directory": "nova-secao" }
    ```
 
+3. Descreva o escopo da nova pasta na [Estrutura](#estrutura), no `notes/index.md` e na tabela "Conteúdo" do `README.md`
+
 ## Regras de Conteúdo
 
 - Idioma: português brasileiro (pt-BR)
@@ -83,7 +86,7 @@ Conteúdo aqui...
 - NÃO use `---` para separar seções (exceto para notas/atribuições no final do arquivo)
 - Apenas um `# H1` por arquivo, na primeira linha
 - Imagens ficam junto das notas (ex: `notes/secao/assets/img.png`), referenciadas com caminho relativo em sintaxe Markdown: `![descrição](./assets/img.png)` - nunca use tags HTML `<img>` nem caminhos absolutos
-- Links para outras notas do site usam o caminho completo: `/labs/web-dev/<secao>/<nota>/`
+- Links para outras notas do site usam o caminho completo: `/labs/web-dev/<pasta>/<arquivo-sem-.md>/`, com o prefixo numérico (ex: `/labs/web-dev/algoritmos-e-estruturas-de-dados/01-pilares-de-estudo-para-programar/`)
 
 ## Lint
 
@@ -97,8 +100,7 @@ Depois de criar ou editar notas, rode o `--fix` e confira a saída. Regras sem c
 ## Publicação
 
 - Push em `main` alterando `notes/` ou `sidebar.json` dispara o workflow `notify-hub.yml`, que aciona o rebuild do site no hub
-- O workflow requer o secret `HUB_DISPATCH_TOKEN` configurado no repositório
-- Para validar como a nota fica no site, rode no clone do hub: `npm run fetch:local && npm run build`
+- Para validar como a nota fica no site, clone o hub ao lado deste repositório e rode nele: `npm install && npm run fetch:local && npm run build`
 
 ## Git Conventions
 
