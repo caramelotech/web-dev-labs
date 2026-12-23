@@ -23,11 +23,12 @@ Base de conhecimento sobre **desenvolvimento web** do Caramelo Tech - do HTML ao
 - **Entrega Contínua** - do commit ao ar: containers, Kubernetes, CI/CD, infraestrutura como código e categorias de serviço em nuvem
 - **System Design na Prática** - problemas de entrevista resolvidos ponta a ponta e casos reais de produção contados pelas próprias empresas
 - **Ferramentas** - o ferramental de trabalho: Git, GitHub, Conventional Commits, Pull Requests, fluxos, tags e releases, GitHub Actions e GPG
+- **Prática** - [exercícios](/labs/web-dev/pratica/01-exercicios/) e [projetos](/labs/web-dev/pratica/02-projetos/) para aplicar o conteúdo
 
 Navegue pelas seções na barra lateral. Se está começando, comece por Fundamentos Web.
 
 As seções seguem uma progressão pensada para entrevistas de backend: da base de frontend (Fundamentos Web, Atomic Design, Front-end Avançado, TypeScript) e escrita de código (Algoritmos e Estruturas de Dados, Engenharia de Software, APIs, Databases) até sistemas distribuídos em escala (System Design, Escalabilidade, Sistemas Distribuídos, Transações Distribuídas, Mensageria, Microsserviços, Resiliência, Observabilidade e Entrega Contínua).
 
-## Além das notas
+## Repositório
 
-O repositório [web-dev-labs](https://github.com/caramelotech/web-dev-labs) também contém exercícios e projetos práticos na pasta `examples/`.
+As notas são abertas e ficam no [web-dev-labs](https://github.com/caramelotech/web-dev-labs), no GitHub.
